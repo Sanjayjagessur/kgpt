@@ -7,7 +7,7 @@ export const LessonContentSchema = z.object({
     .array(
       z.object({
         heading: z.string(),
-        body: z.string().describe("Markdown. Use $...$ for inline maths and $$...$$ for display maths"),
+        body: z.string().describe("Markdown. Use $...$ for inline maths and $$...$$ for display maths. May include one ```svg or ```plot figure"),
       }),
     )
     .describe("3 to 5 teaching sections in a logical order"),

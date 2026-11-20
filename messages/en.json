@@ -828,5 +828,11 @@
     "keepFresh": "Your flashcards for this unit will come back to keep it fresh.",
     "next": "Next: {title}",
     "backToToday": "Back to today"
+  },
+  "figure": {
+    "diagram": "Diagram",
+    "graph": "Graph",
+    "drawing": "Drawing the diagram…",
+    "failed": "This diagram couldn’t be shown. Ask the tutor to draw it again."
   }
 }

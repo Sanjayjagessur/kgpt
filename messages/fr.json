@@ -828,5 +828,11 @@
     "keepFresh": "Tes cartes de cette unité reviendront pour l'entretenir.",
     "next": "Suivant : {title}",
     "backToToday": "Retour à aujourd'hui"
+  },
+  "figure": {
+    "diagram": "Schéma",
+    "graph": "Graphique",
+    "drawing": "Dessin du schéma en cours…",
+    "failed": "Ce schéma n’a pas pu s’afficher. Demande au tuteur de le redessiner."
   }
 }

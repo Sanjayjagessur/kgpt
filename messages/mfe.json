@@ -828,5 +828,11 @@
     "keepFresh": "To bann kart pou sa inite-la pou retourne pou ki li res fre.",
     "next": "Swivan: {title}",
     "backToToday": "Retourn ar zordi"
+  },
+  "figure": {
+    "diagram": "Diagram",
+    "graph": "Graf",
+    "drawing": "Pe desinn diagram-la…",
+    "failed": "Pa finn kapav montre sa diagram-la. Dimann tuter-la desinn li ankor."
   }
 }

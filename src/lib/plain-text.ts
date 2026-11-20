@@ -1,4 +1,5 @@
 import { stripCalloutMarkers } from "./callouts";
+import { stripFigures } from "./figures/blocks";
 
 const SYMBOLS: Record<string, string> = {
   times: "×",
@@ -28,7 +29,7 @@ const SYMBOLS: Record<string, string> = {
 
 /** A one-line, readable preview of Markdown with LaTeX (for lists and search results). */
 export function plainPreview(markdown: string, max = 180) {
-  return stripCalloutMarkers(markdown)
+  return stripCalloutMarkers(stripFigures(markdown))
     .replace(/\\(?:frac)\{([^{}]*)\}\{([^{}]*)\}/g, "$1/$2")
     .replace(/\\([a-zA-Z]+)/g, (_, cmd: string) => SYMBOLS[cmd] ?? "")
     .replace(/[{}$]/g, "")
