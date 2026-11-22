@@ -149,7 +149,7 @@ export default async function UnitPage(props: PageProps<"/learn/[subject]/[unitI
                 <span className="text-muted-foreground block text-xs font-bold">
                   {t("lessonLabel", { number: lesson.position })}
                 </span>
-                <span className="block font-bold group-hover:underline group-hover:underline-offset-4">
+                <span className={cn("block font-bold", !locked && "group-hover:underline group-hover:underline-offset-4")}>
                   {localized(lesson.title, locale)}
                   <span className="sr-only">. {locked ? tc("locked") : t(`status.${lesson.status}`)}</span>
                 </span>
@@ -162,7 +162,7 @@ export default async function UnitPage(props: PageProps<"/learn/[subject]/[unitI
           return (
             <li key={lesson.id}>
               {locked ? (
-                <div className="flex items-start gap-4 rounded-xl p-4 opacity-70">{body}</div>
+                <div className="flex items-start gap-4 rounded-xl p-4">{body}</div>
               ) : (
                 <Link
                   href={lessonHref(lesson.id)}
