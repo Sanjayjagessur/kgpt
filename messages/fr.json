@@ -872,6 +872,10 @@
     "seeDetails": "Voir le détail",
     "countKnown": "{count, plural, one {# leçon que tu connais} other {# leçons que tu connais}}",
     "countLearn": "{count, plural, one {# leçon à apprendre} other {# leçons à apprendre}}",
-    "countRefresh": "{count, plural, one {# notion à revoir} other {# notions à revoir}}"
+    "countRefresh": "{count, plural, one {# notion à revoir} other {# notions à revoir}}",
+    "gateBody": "Quelques questions montrent ce que tu sais déjà, pour que ton plan saute ce dont tu n'as pas besoin.",
+    "optionalTitle": "Fais la vérification pour obtenir ton plan",
+    "optionalBody": "Tu as déjà commencé cette unité. La vérification montre quelles leçons tu peux passer.",
+    "locked": "Verrouillée jusqu'à la vérification"
   }
 }

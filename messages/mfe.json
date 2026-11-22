@@ -872,6 +872,10 @@
     "seeDetails": "Get detay",
     "countKnown": "{count, plural, one {# leson to konn} other {# leson to konn}}",
     "countLearn": "{count, plural, one {# leson pou aprann} other {# leson pou aprann}}",
-    "countRefresh": "{count, plural, one {# konpetans pou revoir} other {# konpetans pou revoir}}"
+    "countRefresh": "{count, plural, one {# konpetans pou revoir} other {# konpetans pou revoir}}",
+    "gateBody": "Kikano kestyon pou montre ki to finn konn deza, pou to plan sot seki to pa bizin.",
+    "optionalTitle": "Fer verifikasion-la pou gayn to plan",
+    "optionalBody": "To finn deza koumans sa linite-la. Verifikasion-la montre ki leson to kapav sote.",
+    "locked": "Bloke ziska to fer verifikasion-la"
   }
 }

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOrCreateLessonContent } from "@/server/ai/lesson-content";
 import { consumeAiQuota } from "@/server/ai/quota";
 import { getStudent } from "@/server/session";
+import { getCheckState } from "@/server/starting-check";
 
 // Lesson generation takes 20–60 seconds on first request.
 export const maxDuration = 120;
@@ -20,10 +21,14 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/lessons/[lesso
   const supabase = await createClient();
   const { data: lesson } = await supabase
     .from("lessons")
-    .select("id, units(subject_id)")
+    .select("id, unit_id, units(subject_id)")
     .eq("id", lessonId)
     .maybeSingle();
   if (!lesson?.units) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  if ((await getCheckState(student.id, lesson.unit_id)).gate === "required") {
+    return NextResponse.json({ error: "check_required" }, { status: 403 });
+  }
 
   const locale = contentLocale(lesson.units.subject_id, student.profile.ui_locale);
 

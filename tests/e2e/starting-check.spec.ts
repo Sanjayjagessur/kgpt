@@ -1,11 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CheckBankSchema, validateCheckBank } from "../../src/lib/starting-check";
 import { onboard, signIn } from "./helpers/flows";
-import { adminClient, createTestStudent, deleteTestStudent } from "./helpers/supabase";
+import { adminClient, createTestStudent, deleteTestStudent, passStartingCheck } from "./helpers/supabase";
 
 // Grade 10 Mathematics, Unit 1. The first run generates its English check (one
 // real AI call); later runs read the cached row.
 const UNIT = "7899c924-4998-5184-bbda-1a63f3c18c3b";
+const LESSON = "be0da5e5-db62-57bc-b7a5-dc927f299571";
+const UNIT_URL = `/learn/mathematics/${UNIT}`;
+const LESSON_URL = `${UNIT_URL}/${LESSON}`;
 
 test.skip(!adminClient(), "Supabase keys are not configured");
 
@@ -150,4 +153,58 @@ test("retakes are limited", async ({ page }) => {
   await page.goto(CHECK_URL);
   await expect(page.getByRole("button", { name: "Retake the check" })).toBeDisabled();
   await expect(page.getByText("You can retake this check again tomorrow")).toBeVisible();
+});
+
+test("a new unit asks for the check first", async ({ page }) => {
+  await page.goto(UNIT_URL);
+  await expect(page.getByRole("heading", { name: "Before you start: a quick check" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start the check" })).toHaveAttribute("href", `${UNIT_URL}/check`);
+  await expect(page.getByRole("link", { name: "Start", exact: true })).toHaveCount(0);
+
+  const items = page.locator("ol", { hasText: "Lesson 1" }).locator("> li");
+  expect(await items.count()).toBeGreaterThan(0);
+  await expect(items.locator("a")).toHaveCount(0);
+  for (const item of await items.all()) await expect(item).toContainText("Locked until you take the check");
+});
+
+test("lesson links are blocked until the check is done", async ({ page }) => {
+  await page.goto(LESSON_URL);
+  await expect(page).toHaveURL(new RegExp(`${UNIT_URL}$`));
+
+  const res = await page.request.post(`/api/lessons/${LESSON}/content`);
+  expect(res.status()).toBe(403);
+  expect(await res.json()).toEqual({ error: "check_required" });
+});
+
+test("students already partway through are not blocked", async ({ page }) => {
+  const { error } = await adminClient()!
+    .from("lesson_progress")
+    .insert({ user_id: student!.id, lesson_id: LESSON, status: "in_progress" });
+  expect(error).toBeNull();
+
+  await page.goto(LESSON_URL);
+  await expect(page).toHaveURL(new RegExp(`${LESSON_URL}$`));
+
+  await page.goto(UNIT_URL);
+  await expect(page.getByText("Take the check to get your plan")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start the check" })).toHaveAttribute("href", `${UNIT_URL}/check`);
+  const items = page.locator("ol", { hasText: "Lesson 1" }).locator("> li");
+  await expect(items.locator("a")).toHaveCount(await items.count());
+  await expect(page.getByText("Locked until you take the check")).toHaveCount(0);
+});
+
+test("after the check, the unit shows where you are", async ({ page }) => {
+  const { data: lessons } = await adminClient()!.from("lessons").select("position").eq("unit_id", UNIT).order("position");
+  await passStartingCheck(student!.id, UNIT, {
+    lessons: lessons!.map((l, i) => ({ position: l.position, status: i === 0 ? ("known" as const) : ("learn" as const) })),
+    prerequisites: [],
+  });
+
+  await page.goto(UNIT_URL);
+  await expect(page.getByRole("heading", { name: "Where you are" })).toBeVisible();
+  await expect(page.getByText("%")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "See details" })).toBeVisible();
+  const items = page.locator("ol", { hasText: "Lesson 1" }).locator("> li");
+  await expect(items.locator("a")).toHaveCount(await items.count());
+  await expect(page.getByText("Locked until you take the check")).toHaveCount(0);
 });

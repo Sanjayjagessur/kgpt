@@ -872,6 +872,10 @@
     "seeDetails": "See details",
     "countKnown": "{count, plural, one {# lesson you know} other {# lessons you know}}",
     "countLearn": "{count, plural, one {# lesson to learn} other {# lessons to learn}}",
-    "countRefresh": "{count, plural, one {# skill to refresh} other {# skills to refresh}}"
+    "countRefresh": "{count, plural, one {# skill to refresh} other {# skills to refresh}}",
+    "gateBody": "A few questions show what you already know, so your plan skips what you don't need.",
+    "optionalTitle": "Take the check to get your plan",
+    "optionalBody": "You've already started this unit. The check shows which lessons you can skip.",
+    "locked": "Locked until you take the check"
   }
 }

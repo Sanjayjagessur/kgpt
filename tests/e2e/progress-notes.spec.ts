@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { addDays, isoDay } from "../../src/lib/streak";
 import { onboard, signIn } from "./helpers/flows";
-import { adminClient, createTestStudent, deleteTestStudent } from "./helpers/supabase";
+import { adminClient, createTestStudent, deleteTestStudent, passStartingCheck } from "./helpers/supabase";
 
 // Grade 10 Mathematics, Unit 1 (content cached; no AI calls in these tests).
 const UNIT = "7899c924-4998-5184-bbda-1a63f3c18c3b";
@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   student = await createTestStudent(`p5-${testInfo.project.name}`);
   await signIn(page, student!);
   await onboard(page);
+  await passStartingCheck(student!.id, UNIT);
 });
 
 test.afterEach(async () => {

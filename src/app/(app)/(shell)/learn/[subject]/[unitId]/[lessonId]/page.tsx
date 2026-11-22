@@ -1,6 +1,6 @@
 import { Info, Target } from "lucide-react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { getLocale, getTranslations } from "next-intl/server";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import { getLessonProgress, getUnitWithLessons } from "@/server/learning";
 import { isBookmarked } from "@/server/notes";
 import { recordLessonView } from "@/server/progress-core";
 import { requireStudent } from "@/server/session";
+import { getCheckState } from "@/server/starting-check";
 
 type Props = PageProps<"/learn/[subject]/[unitId]/[lessonId]">;
 
@@ -40,6 +41,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function LessonPage(props: Props) {
   const { student, unit, lesson, next } = await load(props);
+  const unitHref = `/learn/${unit.subject_id}/${unit.id}`;
+  // Before anything records a visit: viewing a lesson would count as progress and lift the gate.
+  if ((await getCheckState(student.id, unit.id)).gate === "required") redirect(unitHref);
   const [t, ts, tn, locale] = await Promise.all([
     getTranslations("learn"),
     getTranslations("subjects"),
@@ -60,7 +64,6 @@ export default async function LessonPage(props: Props) {
   // Record the visit after the response is sent.
   after(() => recordLessonView(student.id, lesson.id));
 
-  const unitHref = `/learn/${unit.subject_id}/${unit.id}`;
   const objectives = Array.isArray(lesson.objectives) ? lesson.objectives.map(String) : [];
 
   return (

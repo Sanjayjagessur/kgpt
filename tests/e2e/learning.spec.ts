@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { onboard, signIn } from "./helpers/flows";
-import { adminClient, createTestStudent, deleteTestStudent } from "./helpers/supabase";
+import { adminClient, createTestStudent, deleteTestStudent, passStartingCheck } from "./helpers/supabase";
 
 // Grade 10 Mathematics, Unit 1, Lesson 1. Its English content is already cached,
 // so these tests never call the AI.
@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   student = await createTestStudent(`learn-${testInfo.project.name}`);
   await signIn(page, student!);
   await onboard(page);
+  await passStartingCheck(student!.id, UNIT);
 });
 
 test.afterEach(async () => {

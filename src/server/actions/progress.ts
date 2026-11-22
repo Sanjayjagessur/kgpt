@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { recordLessonCompletion, refreshUnitMastery, scoreAnswers } from "@/server/progress-core";
 import { getMasteryMoment } from "@/server/mastery";
 import { getStudent } from "@/server/session";
+import { getCheckState } from "@/server/starting-check";
 
 const completeSchema = z.object({
   lessonId: z.uuid(),
@@ -26,10 +27,11 @@ export async function completeLesson(input: z.input<typeof completeSchema>) {
   const supabase = await createClient();
   const { data: lesson } = await supabase
     .from("lessons")
-    .select("id, units(subject_id, grade)")
+    .select("id, unit_id, units(subject_id, grade)")
     .eq("id", lessonId)
     .maybeSingle();
   if (!lesson?.units || lesson.units.grade !== student.profile.grade) return { ok: false as const };
+  if ((await getCheckState(student.id, lesson.unit_id)).gate === "required") return { ok: false as const };
 
   const locale = contentLocale(lesson.units.subject_id, student.profile.ui_locale);
   const { data: row } = await supabase
