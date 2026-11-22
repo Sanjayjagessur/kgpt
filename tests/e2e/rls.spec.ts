@@ -90,21 +90,49 @@ test("students cannot read or change each other's data", async () => {
 
 test("starting check tables are not readable by students", async () => {
   const a = await createTestStudent("rls-check");
+  const admin = adminClient()!;
+  // Stable seeded unit id. The "mfe" check is used because no English test reads it.
+  const unitId = "7899c924-4998-5184-bbda-1a63f3c18c3b";
+  let insertedCheck = false;
   try {
-    const unitId = "7899c924-4998-5184-bbda-1a63f3c18c3b";
+    const { data: existing } = await admin
+      .from("unit_checks")
+      .select("unit_id")
+      .eq("unit_id", unitId)
+      .eq("locale", "mfe")
+      .maybeSingle();
+    if (!existing) {
+      const { error } = await admin
+        .from("unit_checks")
+        .insert({ unit_id: unitId, locale: "mfe", content: { questions: [] }, model: "rls-test" });
+      expect(error).toBeNull();
+      insertedCheck = true;
+    }
     await passStartingCheck(a!.id, unitId);
+
+    // The rows exist (service role sees them) ...
+    const { data: adminChecks } = await admin.from("unit_checks").select("unit_id").eq("unit_id", unitId).eq("locale", "mfe");
+    expect(adminChecks).toHaveLength(1);
+    const { data: adminAttempts } = await admin.from("check_attempts").select("id").eq("user_id", a!.id);
+    expect(adminAttempts).toHaveLength(1);
+
     const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
       auth: { persistSession: false },
     });
     const { error: signInError } = await client.auth.signInWithPassword({ email: a!.email, password: a!.password });
     expect(signInError).toBeNull();
 
-    // Both tables hold correct answers, so even a student's own rows stay server-side.
+    // ... but both tables hold correct answers, so even a student's own rows stay server-side.
     const { data: checks } = await client.from("unit_checks").select("unit_id");
     expect(checks ?? []).toEqual([]);
     const { data: attempts } = await client.from("check_attempts").select("id");
     expect(attempts ?? []).toEqual([]);
+    const { error: forgeError } = await client
+      .from("check_attempts")
+      .insert({ user_id: a!.id, unit_id: unitId, locale: "en", questions: [] });
+    expect(forgeError).not.toBeNull();
   } finally {
+    if (insertedCheck) await admin.from("unit_checks").delete().eq("unit_id", unitId).eq("locale", "mfe");
     await deleteTestStudent(a!.id);
   }
 });
