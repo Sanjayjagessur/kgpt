@@ -101,7 +101,9 @@ test("submitting twice keeps the first result", async ({ page }) => {
   for (let i = 0; i < total - 1; i++) await answerAndNext(page);
   await page.getByRole("radio").first().check({ force: true });
   await page.getByRole("button", { name: "See where you are" }).dblclick();
-  await expect(page.getByRole("heading", { name: "Where you are" })).toBeVisible();
+  // The dev server renders the result page on demand after the refresh, which can
+  // take longer than the default wait when the whole suite is running.
+  await expect(page.getByRole("heading", { name: "Where you are" })).toBeVisible({ timeout: 45_000 });
 
   const before = await attemptsFor(student!.id);
   expect(before).toHaveLength(1);
