@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CheckBankSchema } from "../../src/lib/starting-check";
+import { CheckBankSchema, validateCheckBank } from "../../src/lib/starting-check";
 import { onboard, signIn } from "./helpers/flows";
 import { adminClient, createTestStudent, deleteTestStudent } from "./helpers/supabase";
 
@@ -26,6 +26,7 @@ test("the unit's check is generated and cached", async ({ page, isMobile }) => {
   test.setTimeout(240_000);
 
   const res = await page.request.post(`/api/units/${UNIT}/check`, { timeout: 200_000 });
+  expect(res.status()).toBe(200);
   expect(await res.json()).toEqual({ ok: true });
 
   const { data } = await adminClient()!
@@ -38,5 +39,11 @@ test("the unit's check is generated and cached", async ({ page, isMobile }) => {
   expect(parsed.success).toBe(true);
   const questions = parsed.data!.questions;
   expect(questions.length).toBeLessThanOrEqual(8);
+  const { count: lessonCount } = await adminClient()!
+    .from("lessons")
+    .select("id", { count: "exact", head: true })
+    .eq("unit_id", UNIT);
+  expect(lessonCount).toBeGreaterThan(0);
+  expect(validateCheckBank(parsed.data!, lessonCount!)).not.toBeNull();
   expect(questions.filter((q) => q.prerequisite.trim() !== "")).toHaveLength(2);
 });

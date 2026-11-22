@@ -22,7 +22,11 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/units/[unitId]
   if (!unit || unit.grade !== student.profile.grade) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   const locale = revisionLocale(student, unit.subject_id);
-  if (await getUnitCheck(unitId, locale)) return NextResponse.json({ ok: true });
+  try {
+    if (await getUnitCheck(unitId, locale)) return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "generation_failed" }, { status: 502 });
+  }
 
   if (!(await hasAiAccess())) return NextResponse.json(PLAN_REQUIRED, { status: 402 });
   if (!(await consumeAiQuota())) return NextResponse.json({ error: "rate_limited" }, { status: 429 });

@@ -13,12 +13,16 @@ export class CheckGenerationError extends Error {}
 
 /** The unit's cached check in this language, or null when none is usable. Admin client: students cannot read the table. */
 export async function getUnitCheck(unitId: string, locale: LocaleCode): Promise<CheckBank | null> {
-  const { data } = await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("unit_checks")
     .select("content")
     .eq("unit_id", unitId)
     .eq("locale", locale)
     .maybeSingle();
+  if (error) {
+    console.error("unit check read failed", unitId, locale, error.message);
+    throw new CheckGenerationError(`cache read failed: ${error.message}`);
+  }
   if (!data) return null;
   const parsed = CheckBankSchema.safeParse(data.content);
   return parsed.success ? parsed.data : null;
