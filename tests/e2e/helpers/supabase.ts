@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { loadEnvConfig } from "@next/env";
+import type { CheckResult } from "../../../src/lib/starting-check";
 
 loadEnvConfig(process.cwd());
 
@@ -23,4 +24,24 @@ export async function createTestStudent(tag: string) {
 
 export async function deleteTestStudent(id: string) {
   await adminClient()?.auth.admin.deleteUser(id);
+}
+
+/** Marks a unit's starting check as done for a student, so the unit opens without the check. */
+export async function passStartingCheck(
+  studentId: string,
+  unitId: string,
+  result: CheckResult = { lessons: [], prerequisites: [] },
+): Promise<void> {
+  const { error } = await adminClient()!
+    .from("check_attempts")
+    .insert({
+      user_id: studentId,
+      unit_id: unitId,
+      locale: "en",
+      questions: [],
+      answers: [],
+      result,
+      completed_at: new Date().toISOString(),
+    });
+  if (error) throw error;
 }

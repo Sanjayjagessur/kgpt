@@ -29,6 +29,8 @@ export type NoteRow = Row<"notes">;
 export type FlashcardRow = Row<"flashcards">;
 export type ExamQuestionRow = Row<"exam_questions">;
 export type SubscriptionRow = Row<"subscriptions">;
+export type UnitCheckRow = Row<"unit_checks">;
+export type CheckAttemptRow = Row<"check_attempts">;
 
 /** Localised text stored as jsonb: {"en": "...", "fr": "...", "mfe": "..."}. */
 export type Localized = Partial<Record<LocaleCode, string>>;

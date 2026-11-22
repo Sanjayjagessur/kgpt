@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { adminClient, createTestStudent, deleteTestStudent } from "./helpers/supabase";
+import { adminClient, createTestStudent, deleteTestStudent, passStartingCheck } from "./helpers/supabase";
 
 // Database-level checks; one browser project is enough.
 test.skip(({ isMobile }) => isMobile || !adminClient(), "runs once, needs Supabase keys");
@@ -85,5 +85,26 @@ test("students cannot read or change each other's data", async () => {
   } finally {
     await deleteTestStudent(a!.id);
     await deleteTestStudent(b!.id);
+  }
+});
+
+test("starting check tables are not readable by students", async () => {
+  const a = await createTestStudent("rls-check");
+  try {
+    const unitId = "7899c924-4998-5184-bbda-1a63f3c18c3b";
+    await passStartingCheck(a!.id, unitId);
+    const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+      auth: { persistSession: false },
+    });
+    const { error: signInError } = await client.auth.signInWithPassword({ email: a!.email, password: a!.password });
+    expect(signInError).toBeNull();
+
+    // Both tables hold correct answers, so even a student's own rows stay server-side.
+    const { data: checks } = await client.from("unit_checks").select("unit_id");
+    expect(checks ?? []).toEqual([]);
+    const { data: attempts } = await client.from("check_attempts").select("id");
+    expect(attempts ?? []).toEqual([]);
+  } finally {
+    await deleteTestStudent(a!.id);
   }
 });

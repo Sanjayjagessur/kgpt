@@ -203,6 +203,57 @@ export type Database = {
           },
         ]
       }
+      check_attempts: {
+        Row: {
+          answers: Json
+          completed_at: string | null
+          created_at: string
+          id: number
+          locale: Database["public"]["Enums"]["locale_code"]
+          questions: Json
+          result: Json | null
+          unit_id: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          completed_at?: string | null
+          created_at?: string
+          id?: never
+          locale: Database["public"]["Enums"]["locale_code"]
+          questions: Json
+          result?: Json | null
+          unit_id: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          completed_at?: string | null
+          created_at?: string
+          id?: never
+          locale?: Database["public"]["Enums"]["locale_code"]
+          questions?: Json
+          result?: Json | null
+          unit_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "check_attempts_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "check_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exam_attempts: {
         Row: {
           answer: string
@@ -1052,6 +1103,38 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unit_checks: {
+        Row: {
+          content: Json
+          generated_at: string
+          locale: Database["public"]["Enums"]["locale_code"]
+          model: string
+          unit_id: string
+        }
+        Insert: {
+          content: Json
+          generated_at?: string
+          locale: Database["public"]["Enums"]["locale_code"]
+          model: string
+          unit_id: string
+        }
+        Update: {
+          content?: Json
+          generated_at?: string
+          locale?: Database["public"]["Enums"]["locale_code"]
+          model?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unit_checks_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
