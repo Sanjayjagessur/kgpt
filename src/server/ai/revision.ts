@@ -72,7 +72,7 @@ export function ensureRevisionContent(unitId: string, locale: Locale, kind: Revi
   return job;
 }
 
-async function unitContext(admin: Client, unitId: string, locale: Locale) {
+export async function unitContext(admin: Client, unitId: string, locale: Locale) {
   const { data: unit } = await admin
     .from("units")
     .select("title, summary, grade, subject_id, lessons(id, position, title, objectives)")
