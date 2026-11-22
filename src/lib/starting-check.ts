@@ -78,18 +78,26 @@ export function markCheck(questions: CheckQuestion[], answers: CheckAnswer[], le
   if (answers.length !== questions.length) return null;
   if (!answers.every((a) => Number.isInteger(a) && (a === DONT_KNOW || (a >= 0 && a <= 3)))) return null;
 
+  // A lesson is known only when at least one question covers it and every covering question is right.
   const known = new Map<number, boolean>();
-  for (let p = 1; p <= lessonCount; p++) known.set(p, true);
+  for (let p = 1; p <= lessonCount; p++) known.set(p, false);
+  const covered = new Set<number>();
+  const missed = new Set<number>();
   const prerequisites: CheckResult["prerequisites"] = [];
 
   questions.forEach((q, i) => {
     const right = answers[i] === q.correctOption;
     if (q.lessonPositions.length > 0) {
-      for (const p of q.lessonPositions) if (known.has(p) && !right) known.set(p, false);
+      for (const p of q.lessonPositions) {
+        covered.add(p);
+        if (!right) missed.add(p);
+      }
     } else {
       prerequisites.push({ skill: q.prerequisite, status: right ? "ok" : "refresh" });
     }
   });
+
+  for (const p of known.keys()) known.set(p, covered.has(p) && !missed.has(p));
 
   return {
     lessons: [...known].map(([position, ok]) => ({ position, status: ok ? ("known" as const) : ("learn" as const) })),

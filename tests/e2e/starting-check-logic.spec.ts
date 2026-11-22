@@ -47,6 +47,10 @@ test.describe("validateCheckBank", () => {
     expect(validateCheckBank(bank([{ ...lq([1]), prerequisite: "X" }, lq([2]), lq([3]), lq([4])]), 4)).toBeNull();
   });
 
+  test("rejects an empty bank", () => {
+    expect(validateCheckBank(bank([]), 3)).toBeNull();
+  });
+
   test("allows combined questions", () => {
     const b = bank([lq([1, 2]), lq([3]), lq([4]), lq([5]), lq([6]), lq([7, 8]), pq("A"), pq("B")]);
     expect(validateCheckBank(b, 8)).toEqual(b);
@@ -74,6 +78,15 @@ test.describe("markCheck", () => {
     expect(r.lessons).toEqual([
       { position: 1, status: "known" },
       { position: 2, status: "learn" },
+    ]);
+  });
+
+  test("a lesson no question covers is to learn", () => {
+    const r = markCheck([lq([1]), lq([3])], [0, 0], 3)!;
+    expect(r.lessons).toEqual([
+      { position: 1, status: "known" },
+      { position: 2, status: "learn" },
+      { position: 3, status: "known" },
     ]);
   });
 

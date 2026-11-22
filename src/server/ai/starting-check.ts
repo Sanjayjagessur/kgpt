@@ -13,19 +13,20 @@ export class CheckGenerationError extends Error {}
 
 /** The unit's cached check in this language, or null when none is usable. Admin client: students cannot read the table. */
 export async function getUnitCheck(unitId: string, locale: LocaleCode): Promise<CheckBank | null> {
-  const { data, error } = await createAdminClient()
-    .from("unit_checks")
-    .select("content")
-    .eq("unit_id", unitId)
-    .eq("locale", locale)
-    .maybeSingle();
+  const admin = createAdminClient();
+  const [checkRes, lessonsRes] = await Promise.all([
+    admin.from("unit_checks").select("content").eq("unit_id", unitId).eq("locale", locale).maybeSingle(),
+    admin.from("lessons").select("id", { count: "exact", head: true }).eq("unit_id", unitId),
+  ]);
+  const error = checkRes.error ?? lessonsRes.error;
   if (error) {
     console.error("unit check read failed", unitId, locale, error.message);
     throw new CheckGenerationError(`cache read failed: ${error.message}`);
   }
-  if (!data) return null;
-  const parsed = CheckBankSchema.safeParse(data.content);
-  return parsed.success ? parsed.data : null;
+  if (!checkRes.data) return null;
+  // An empty or malformed row is treated as missing, so it gets regenerated (the upsert overwrites it).
+  const parsed = CheckBankSchema.safeParse(checkRes.data.content);
+  return parsed.success ? validateCheckBank(parsed.data, lessonsRes.count ?? 0) : null;
 }
 
 // De-duplicates concurrent generations of the same check within one server instance.

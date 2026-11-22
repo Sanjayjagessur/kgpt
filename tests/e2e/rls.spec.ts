@@ -91,28 +91,13 @@ test("students cannot read or change each other's data", async () => {
 test("starting check tables are not readable by students", async () => {
   const a = await createTestStudent("rls-check");
   const admin = adminClient()!;
-  // Stable seeded unit id. The "mfe" check is used because no English test reads it.
+  // Grade 10 Mathematics Unit 1. unit_checks is a shared cache the app reads, so this test only reads it.
   const unitId = "7899c924-4998-5184-bbda-1a63f3c18c3b";
-  let insertedCheck = false;
   try {
-    const { data: existing } = await admin
-      .from("unit_checks")
-      .select("unit_id")
-      .eq("unit_id", unitId)
-      .eq("locale", "mfe")
-      .maybeSingle();
-    if (!existing) {
-      const { error } = await admin
-        .from("unit_checks")
-        .insert({ unit_id: unitId, locale: "mfe", content: { questions: [] }, model: "rls-test" });
-      expect(error).toBeNull();
-      insertedCheck = true;
-    }
-    await passStartingCheck(a!.id, unitId);
-
     // The rows exist (service role sees them) ...
-    const { data: adminChecks } = await admin.from("unit_checks").select("unit_id").eq("unit_id", unitId).eq("locale", "mfe");
-    expect(adminChecks).toHaveLength(1);
+    const { data: adminChecks } = await admin.from("unit_checks").select("unit_id").eq("unit_id", unitId).eq("locale", "en");
+    expect(adminChecks, "the generation test must run first (starting-check.spec.ts)").toHaveLength(1);
+    await passStartingCheck(a!.id, unitId);
     const { data: adminAttempts } = await admin.from("check_attempts").select("id").eq("user_id", a!.id);
     expect(adminAttempts).toHaveLength(1);
 
@@ -132,7 +117,6 @@ test("starting check tables are not readable by students", async () => {
       .insert({ user_id: a!.id, unit_id: unitId, locale: "en", questions: [] });
     expect(forgeError).not.toBeNull();
   } finally {
-    if (insertedCheck) await admin.from("unit_checks").delete().eq("unit_id", unitId).eq("locale", "mfe");
     await deleteTestStudent(a!.id);
   }
 });
