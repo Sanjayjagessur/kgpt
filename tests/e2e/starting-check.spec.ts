@@ -200,7 +200,7 @@ test("students already partway through are not blocked", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`${LESSON_URL}$`));
 
   await page.goto(UNIT_URL);
-  await expect(page.getByText("Take the check to get your plan")).toBeVisible();
+  await expect(page.getByText("Take the quick check")).toBeVisible();
   await expect(page.getByRole("link", { name: "Start the check" })).toHaveAttribute("href", `${UNIT_URL}/check`);
   const items = page.locator("ol", { hasText: "Lesson 1" }).locator("> li");
   await expect(items.locator("a")).toHaveCount(await items.count());
@@ -266,11 +266,160 @@ test("retake gives the questions in a new attempt", async ({ page }) => {
   await takeTheCheck(page);
   await page.getByRole("link", { name: "Retake the check" }).click();
   await expect(page.getByRole("heading", { name: "Before you start: a quick check" })).toBeVisible();
+  await page.getByRole("button", { name: "Start the check" }).click();
+  await expect(page.getByText(/^Question 1 of \d+$/)).toBeVisible();
 
   await expect.poll(async () => (await attemptsFor(student!.id)).length).toBe(2);
   const attempts = await attemptsFor(student!.id);
   expect(attempts.filter((a) => a.completed_at !== null)).toHaveLength(1);
   expect(attempts.filter((a) => a.completed_at === null)).toHaveLength(1);
+});
+
+test("opening a retake without starting it creates no attempt", async ({ page }) => {
+  await page.goto(CHECK_URL);
+  await takeTheCheck(page);
+  await page.getByRole("link", { name: "Retake the check" }).click();
+  await expect(page.getByRole("heading", { name: "Before you start: a quick check" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Where you are" })).toBeVisible();
+
+  // A stray start would land asynchronously, so sample a few times.
+  const counts: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    counts.push((await attemptsFor(student!.id)).length);
+    await page.waitForTimeout(500);
+  }
+  expect(counts).toEqual([1, 1, 1, 1]);
+
+  await page.goto(CHECK_URL);
+  await expect(page.getByRole("heading", { name: "Where you are" })).toBeVisible();
+  expect(await attemptsFor(student!.id)).toHaveLength(1);
+});
+
+test("an answer lost on the server is asked again, and the check stays unfinished", async ({ page }) => {
+  await page.goto(CHECK_URL);
+  await page.getByRole("button", { name: "Start the check" }).click();
+  const total = await totalQuestions(page);
+  for (let i = 0; i < total - 1; i++) await answerAndNext(page);
+  await page.getByRole("radio").first().check({ force: true });
+
+  // Every answer saved, then the second one goes missing on the server.
+  await expect
+    .poll(async () => ((await attemptsFor(student!.id))[0]?.answers as unknown[] | undefined)?.filter((a) => a !== null).length)
+    .toBe(total);
+  const [attempt] = await attemptsFor(student!.id);
+  const answers = [...(attempt.answers as (number | null)[])];
+  answers[1] = null;
+  const { error } = await adminClient()!.from("check_attempts").update({ answers }).eq("id", attempt.id);
+  expect(error).toBeNull();
+
+  await page.getByRole("button", { name: "See where you are" }).click();
+  await expect(page.getByText("One of your answers didn't save. Please answer this question again.")).toBeVisible();
+  await expect(page.getByText(`Question 2 of ${total}`)).toBeVisible();
+  await expect(page.getByRole("radio").first()).not.toBeChecked();
+  await expect(page.getByText("We couldn't check your answers")).toHaveCount(0);
+
+  const after = await attemptsFor(student!.id);
+  expect(after).toHaveLength(1);
+  expect(after[0].completed_at).toBeNull();
+});
+
+test("a lesson cannot be completed while the unit needs the check", async ({ page }) => {
+  await passStartingCheck(student!.id, UNIT);
+  await page.goto(LESSON_URL);
+  const complete = page.getByRole("button", { name: "Mark lesson as complete" });
+  await expect(complete).toBeVisible();
+
+  // Opening the lesson records a visit, which would make the check optional: remove it and the check.
+  const admin = adminClient()!;
+  await expect
+    .poll(async () => (await admin.from("lesson_progress").select("lesson_id").eq("user_id", student!.id)).data?.length)
+    .toBe(1);
+  expect((await admin.from("check_attempts").delete().eq("user_id", student!.id)).error).toBeNull();
+  expect((await admin.from("lesson_progress").delete().eq("user_id", student!.id)).error).toBeNull();
+
+  // Answer the lesson's multiple choice questions, then try to complete it.
+  const questions = page.locator("article", { has: page.getByRole("button", { name: "Check answer" }) });
+  // Each answered question drops out of `questions`, so always take the first one left.
+  while ((await questions.count()) > 0) {
+    const q = questions.first();
+    await q.getByRole("radio").first().check({ force: true });
+    await q.getByRole("button", { name: "Check answer" }).click();
+  }
+  await complete.click();
+  await expect(page.getByText("Your progress wasn't saved.")).toBeVisible();
+  await expect(page.getByText("Lesson complete")).toHaveCount(0);
+
+  const { data: completed } = await admin
+    .from("lesson_progress")
+    .select("lesson_id")
+    .eq("user_id", student!.id)
+    .eq("lesson_id", LESSON)
+    .not("completed_at", "is", null);
+  expect(completed).toEqual([]);
+});
+
+test.describe("when the check can't be prepared", () => {
+  const SKIP_UNIT = "fef00bc0-1d89-5217-b52f-a639f75cc06a"; // Grade 10 Mathematics, Unit 2
+  const CONTROL_UNIT = "69f4dc7f-21c4-55c9-9683-81af8e1b9861"; // Grade 10 Mathematics, Unit 3
+
+  async function completedAttempts(unitId: string) {
+    const { data } = await adminClient()!
+      .from("check_attempts")
+      .select("id, questions, result")
+      .eq("user_id", student!.id)
+      .eq("unit_id", unitId)
+      .not("completed_at", "is", null);
+    return data ?? [];
+  }
+
+  test("the student can go on to the lessons, but never skip a real check", async ({ page }) => {
+    const admin = adminClient()!;
+    // These units must have no English check: nothing here may generate or write one.
+    for (const unitId of [SKIP_UNIT, CONTROL_UNIT]) {
+      const { data } = await admin.from("unit_checks").select("unit_id").eq("unit_id", unitId).eq("locale", "en");
+      expect(data, `unit ${unitId} has a cached check; pick another unit`).toEqual([]);
+    }
+    await page.route("**/api/units/*/check", (r) =>
+      r.fulfill({ status: 502, contentType: "application/json", body: '{"error":"generation_failed"}' }),
+    );
+
+    const unitUrl = `/learn/mathematics/${SKIP_UNIT}`;
+    await page.goto(`${unitUrl}/check`);
+    await expect(
+      page.getByText("We couldn't prepare the check right now. You can try again, or go straight to the lessons."),
+    ).toBeVisible();
+    const actionRequest = page.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"]);
+    await page.getByRole("button", { name: "Continue to the lessons" }).click();
+    const request = await actionRequest;
+
+    await expect(page).toHaveURL(new RegExp(`${unitUrl}$`));
+    const items = page.locator("ol", { hasText: "Lesson 1" }).locator("> li");
+    await expect(items.first()).toBeVisible();
+    await expect(items.locator("a")).toHaveCount(await items.count());
+    await expect(page.getByText("Locked until you take the check")).toHaveCount(0);
+
+    const skipped = await completedAttempts(SKIP_UNIT);
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0].questions).toEqual([]);
+    const lessons = (skipped[0].result as { lessons: { status: string }[] }).lessons;
+    expect(lessons.length).toBeGreaterThan(0);
+    expect(lessons.every((l) => l.status === "learn")).toBe(true);
+
+    // Replay the same server action directly: it works for another unit without a check ...
+    const headers = await request.allHeaders();
+    const replay = (unitId: string) =>
+      page.request.post(request.url(), {
+        headers: { "next-action": headers["next-action"], "content-type": headers["content-type"], accept: "text/x-component" },
+        data: JSON.stringify([{ unitId }]),
+      });
+    expect((await replay(CONTROL_UNIT)).ok()).toBe(true);
+    await expect.poll(async () => (await completedAttempts(CONTROL_UNIT)).length).toBe(1);
+
+    // ... and is refused for Unit 1, which has a real check.
+    expect((await replay(UNIT)).ok()).toBe(true);
+    expect(await completedAttempts(UNIT)).toEqual([]);
+  });
 });
 
 test("works at 360px", async ({ page, isMobile }) => {
@@ -294,7 +443,7 @@ test("the unit page has no accessibility violations while the check is optional"
     .insert({ user_id: student!.id, lesson_id: LESSON, status: "in_progress" });
   expect(error).toBeNull();
   await page.goto(UNIT_URL);
-  await expect(page.getByText("Take the check to get your plan")).toBeVisible();
+  await expect(page.getByText("Take the quick check")).toBeVisible();
   await expectNoAxeViolations(page);
 });
 

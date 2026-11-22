@@ -48,7 +48,7 @@ export function CheckResult({
         <ul className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
           {known.length > 0 && <li className="rounded-full bg-subject-soft px-3 py-1">{t("countKnown", { count: known.length })}</li>}
           {toLearn.length > 0 && <li className="rounded-full bg-sunken px-3 py-1">{t("countLearn", { count: toLearn.length })}</li>}
-          {refresh.length > 0 && <li className="rounded-full bg-pollen/20 px-3 py-1">{t("countRefresh", { count: refresh.length })}</li>}
+          {refresh.length > 0 && <li className="rounded-full bg-secondary px-3 py-1 text-secondary-foreground">{t("countRefresh", { count: refresh.length })}</li>}
         </ul>
         <Link href={checkHref} className="mt-3 inline-block rounded-sm text-sm font-semibold text-primary underline underline-offset-4">
           {t("seeDetails")}

@@ -21,11 +21,17 @@ export function ContentPreparing({
   title,
   body,
   errorTitle,
+  errorBody,
+  errorAction,
 }: {
   endpoint: string;
   title: string;
   body: string;
   errorTitle: string;
+  /** Replaces the generic "try again" text when the material could not be written. */
+  errorBody?: string;
+  /** A second way forward, shown next to "Try again" when preparing fails. */
+  errorAction?: React.ReactNode;
 }) {
   const t = useTranslations("learn");
   const tc = useTranslations("common");
@@ -69,11 +75,12 @@ export function ContentPreparing({
         </span>
         <p className="text-lg font-bold">{errorTitle}</p>
         <p className="mt-1 max-w-[44ch] text-sm text-muted-foreground">
-          {state === "rate_limited" ? t("rateLimited") : t("preparingErrorBody")}
+          {state === "rate_limited" ? t("rateLimited") : (errorBody ?? t("preparingErrorBody"))}
         </p>
-        <Button className="mt-6" onClick={run}>
-          {tc("retry")}
-        </Button>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button onClick={run}>{tc("retry")}</Button>
+          {errorAction}
+        </div>
       </div>
     );
   }

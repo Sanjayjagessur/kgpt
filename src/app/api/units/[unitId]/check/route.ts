@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { consumeAiQuota, hasAiAccess, PLAN_REQUIRED } from "@/server/ai/quota";
+import { consumeAiQuota } from "@/server/ai/quota";
 import { ensureUnitCheck, getUnitCheck } from "@/server/ai/starting-check";
 import { revisionLocale } from "@/server/revision";
 import { getStudent } from "@/server/session";
@@ -9,7 +9,10 @@ import { getStudent } from "@/server/session";
 // Generation takes 20–90 seconds on first request.
 export const maxDuration = 180;
 
-/** Generates (once) and caches a unit's starting check in the student's language. */
+/**
+ * Generates (once) and caches a unit's starting check in the student's language.
+ * Shared curriculum content like lessons, so not gated by plan; generation still uses the AI quota.
+ */
 export async function POST(_req: Request, ctx: RouteContext<"/api/units/[unitId]/check">) {
   const { unitId } = await ctx.params;
   if (!z.uuid().safeParse(unitId).success) return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -28,7 +31,6 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/units/[unitId]
     return NextResponse.json({ error: "generation_failed" }, { status: 502 });
   }
 
-  if (!(await hasAiAccess())) return NextResponse.json(PLAN_REQUIRED, { status: 402 });
   if (!(await consumeAiQuota())) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
 
   try {

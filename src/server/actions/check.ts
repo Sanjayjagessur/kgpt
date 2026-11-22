@@ -199,3 +199,47 @@ export async function submitCheck(
   const winner = stored((await read()).data);
   return winner ? { ok: true, result: winner } : { ok: false, error: "not_found" };
 }
+
+const skipSchema = z.object({ unitId: z.uuid() });
+
+/**
+ * Opens a unit's lessons when its check cannot be prepared (generation failed).
+ * Only allowed while no valid check exists for the unit in the student's check
+ * language: a real check can never be skipped. Records a completed attempt with
+ * no questions and every lesson to learn.
+ */
+export async function skipUnavailableCheck(input: z.input<typeof skipSchema>): Promise<{ ok: boolean }> {
+  const parsed = skipSchema.safeParse(input);
+  if (!parsed.success) return { ok: false };
+  const { unitId } = parsed.data;
+  const student = await requireStudent();
+  const unit = await getUnitWithLessons(student.id, unitId);
+  if (!unit || unit.grade !== student.profile.grade) return { ok: false };
+
+  const locale = revisionLocale(student, unit.subject_id);
+  try {
+    if (await getUnitCheck(unitId, locale)) return { ok: false };
+  } catch {
+    return { ok: false };
+  }
+
+  // Already open (e.g. a double click): nothing more to record.
+  if ((await getCheckState(student.id, unitId)).latest) return { ok: true };
+
+  const result: CheckResult = {
+    lessons: unit.lessons.map((l) => ({ position: l.position, status: "learn" })),
+    prerequisites: [],
+  };
+  const { error } = await createAdminClient()
+    .from("check_attempts")
+    .insert({
+      user_id: student.id,
+      unit_id: unitId,
+      locale,
+      questions: [],
+      answers: [],
+      result,
+      completed_at: new Date().toISOString(),
+    });
+  return { ok: !error };
+}

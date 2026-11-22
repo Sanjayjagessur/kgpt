@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ContentPreparing } from "@/components/common/content-preparing";
 import { ReefLine } from "@/components/common/reef-line";
 import { CheckResult } from "@/components/learning/check-result";
-import { CheckRunner } from "@/components/learning/check-runner";
+import { CheckRunner, SkipUnavailableCheck } from "@/components/learning/check-runner";
 import { Breadcrumbs } from "@/components/learning/breadcrumbs";
 import { subjectStyle } from "@/config/subjects";
 import { CHECK_RETAKES_PER_DAY } from "@/lib/starting-check";
@@ -47,7 +47,8 @@ export default async function CheckPage(props: Props) {
   ]);
   const lang = revisionLocale(student, unit.subject_id);
   const canRetake = state.completedToday < CHECK_RETAKES_PER_DAY;
-  const checkHref = `/learn/${unit.subject_id}/${unit.id}/check`;
+  const unitHref = `/learn/${unit.subject_id}/${unit.id}`;
+  const checkHref = `${unitHref}/check`;
 
   // A finished check shows its result, unless the student is on a retake or still part-way through one.
   const showResult = state.latest !== null && state.unfinishedAttemptId === null && !(wantsRetake && canRetake);
@@ -62,7 +63,7 @@ export default async function CheckPage(props: Props) {
         items={[
           { href: "/learn", label: tn("learning") },
           { href: `/learn/${unit.subject_id}`, label: ts(unit.subject_id) },
-          { href: `/learn/${unit.subject_id}/${unit.id}`, label: tl("unitLabel", { number: unit.position }) },
+          { href: unitHref, label: tl("unitLabel", { number: unit.position }) },
           { label: t("breadcrumb") },
         ]}
       />
@@ -90,9 +91,17 @@ export default async function CheckPage(props: Props) {
           title={t("preparing")}
           body={t("preparingBody")}
           errorTitle={t("preparingError")}
+          errorBody={t("preparingErrorBody")}
+          errorAction={<SkipUnavailableCheck unitId={unit.id} unitHref={unitHref} />}
         />
       ) : (
-        <CheckRunner unitId={unit.id} retake={wantsRetake} lang={lang} />
+        <CheckRunner
+          unitId={unit.id}
+          retake={wantsRetake}
+          lang={lang}
+          // A retake only creates its attempt when the student presses Start.
+          deferredCount={wantsRetake && bank ? bank.questions.length : undefined}
+        />
       )}
     </div>
   );
