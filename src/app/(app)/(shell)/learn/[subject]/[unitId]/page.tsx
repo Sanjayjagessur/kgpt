@@ -1,4 +1,4 @@
-import { Check, Circle, CircleDot } from "lucide-react";
+import { Check, Circle, CircleDot, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -134,10 +134,16 @@ export default async function UnitPage(props: PageProps<"/learn/[subject]/[unitI
               <span
                 className={cn(
                   "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full",
-                  lesson.status === "completed" ? "bg-subject text-card" : "bg-subject-soft text-subject-ink",
+                  locked
+                    ? "bg-sunken text-muted-foreground"
+                    : lesson.status === "completed"
+                      ? "bg-subject text-card"
+                      : "bg-subject-soft text-subject-ink",
                 )}
               >
-                {lesson.status === "completed" ? (
+                {locked ? (
+                  <Lock className="size-4" aria-hidden="true" />
+                ) : lesson.status === "completed" ? (
                   <Check className="size-4" strokeWidth={3} aria-hidden="true" />
                 ) : lesson.status === "in_progress" ? (
                   <CircleDot className="size-4" aria-hidden="true" />
@@ -149,7 +155,7 @@ export default async function UnitPage(props: PageProps<"/learn/[subject]/[unitI
                 <span className="text-muted-foreground block text-xs font-bold">
                   {t("lessonLabel", { number: lesson.position })}
                 </span>
-                <span className={cn("block font-bold", !locked && "group-hover:underline group-hover:underline-offset-4")}>
+                <span className={cn("block font-bold", locked ? "text-muted-foreground" : null, !locked && "group-hover:underline group-hover:underline-offset-4")}>
                   {localized(lesson.title, locale)}
                   <span className="sr-only">. {locked ? tc("locked") : t(`status.${lesson.status}`)}</span>
                 </span>

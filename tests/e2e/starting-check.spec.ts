@@ -251,6 +251,7 @@ test("take the check and see where you are", async ({ page }) => {
 
   await takeTheCheck(page, async () => {
     await expect(page.getByRole("radio").first()).toBeVisible();
+    expect(await page.content()).not.toContain("correctOption");
     await expectNoAxeViolations(page);
   });
 
