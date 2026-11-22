@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { QUIZ_LENGTH, QuizBankSchema } from "@/lib/revision";
 import { RATINGS, schedule } from "@/lib/sm2";
+import { shuffled } from "@/lib/starting-check";
 import { isoDay } from "@/lib/streak";
 import { createClient } from "@/lib/supabase/server";
 import { getMasteryMoment } from "@/server/mastery";
@@ -75,15 +76,6 @@ export async function reviewFlashcard(input: z.input<typeof reviewSchema>) {
   return error ? { ok: false as const } : { ok: true as const, dueOn: next.dueOn };
 }
 
-function shuffle<T>(items: T[]): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 /**
  * Starts a quiz with questions drawn at random from the unit's bank. The
  * attempt (with answers) is stored server-side; only questions and options
@@ -97,7 +89,7 @@ export async function startQuiz(unitId: string) {
   const bank = await getQuizBank(unitId, revisionLocale(student, unit.subject_id));
   if (!bank) return { ok: false as const };
 
-  const questions = shuffle(bank.questions).slice(0, QUIZ_LENGTH);
+  const questions = shuffled(bank.questions).slice(0, QUIZ_LENGTH);
   const { data, error } = await createAdminClient()
     .from("quiz_attempts")
     .insert({ user_id: student.id, unit_id: unitId, questions })
