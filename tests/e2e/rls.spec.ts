@@ -1,3 +1,4 @@
+import { fixturePaper } from "./helpers/mock-paper";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { adminClient, createTestStudent, deleteTestStudent, passStartingCheck } from "./helpers/supabase";
@@ -118,5 +119,58 @@ test("starting check tables are not readable by students", async () => {
     expect(forgeError).not.toBeNull();
   } finally {
     await deleteTestStudent(a!.id);
+  }
+});
+
+test("mock exam tables: papers unreadable, attempts own-only", async () => {
+  const a = await createTestStudent("rls-mock-a");
+  const b = await createTestStudent("rls-mock-b");
+  const admin = adminClient()!;
+  const signedIn = async (s: { email: string; password: string }) => {
+    const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+      auth: { persistSession: false },
+    });
+    const { error } = await client.auth.signInWithPassword(s);
+    expect(error).toBeNull();
+    return client;
+  };
+  let paperId: string | null = null;
+  try {
+    const { data: paper, error: paperError } = await admin
+      .from("mock_papers")
+      .insert({ subject_id: "mathematics", grade: 9, content: fixturePaper(), model: "test" })
+      .select("id")
+      .single();
+    expect(paperError).toBeNull();
+    paperId = paper!.id;
+    const { data: attempt, error: attemptError } = await admin
+      .from("mock_attempts")
+      .insert({ user_id: a!.id, paper_id: paperId, mode: "screen", status: "marked", total: 40, grade: 6 })
+      .select("id")
+      .single();
+    expect(attemptError).toBeNull();
+
+    const ca = await signedIn(a!);
+    // The paper holds the mark scheme: never readable by students.
+    const { data: papers } = await ca.from("mock_papers").select("id");
+    expect(papers ?? []).toEqual([]);
+    // Own attempt is readable ...
+    const { data: own } = await ca.from("mock_attempts").select("id, total");
+    expect(own).toEqual([{ id: attempt!.id, total: 40 }]);
+    // ... but not writable.
+    await ca.from("mock_attempts").update({ total: 100 }).eq("id", attempt!.id);
+    const { data: after } = await admin.from("mock_attempts").select("total").eq("id", attempt!.id).single();
+    expect(after!.total).toBe(40);
+    const { error: forgeError } = await ca.from("mock_attempts").insert({ user_id: a!.id, mode: "screen" });
+    expect(forgeError).not.toBeNull();
+
+    // Another student sees nothing.
+    const cb = await signedIn(b!);
+    const { data: others } = await cb.from("mock_attempts").select("id");
+    expect(others ?? []).toEqual([]);
+  } finally {
+    if (paperId) await admin.from("mock_papers").delete().eq("id", paperId);
+    await deleteTestStudent(a!.id);
+    await deleteTestStudent(b!.id);
   }
 });
