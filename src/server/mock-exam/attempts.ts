@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  answerWindowOpen,
   countsTowardLimit,
   effectiveStatus,
   MockPaperSchema,
@@ -118,4 +119,19 @@ export async function getPaper(paperId: string): Promise<MockPaper | null> {
   if (error) throw new Error(`mock paper read failed: ${error.message}`);
   const parsed = MockPaperSchema.safeParse(data?.content);
   return parsed.success ? parsed.data : null;
+}
+
+/**
+ * An on-screen paper left open past its deadline (plus grace) is handed in at
+ * the deadline, so the student sees marking rather than an exam they can't save.
+ */
+export async function settleExpired(attempt: AttemptRow, now: Date): Promise<AttemptRow> {
+  if (attempt.status !== "in_progress" || !attempt.deadline_at) return attempt;
+  if (answerWindowOpen(new Date(attempt.deadline_at), now)) return attempt;
+  await createAdminClient()
+    .from("mock_attempts")
+    .update({ status: "submitted", submitted_at: attempt.deadline_at })
+    .eq("id", attempt.id)
+    .eq("status", "in_progress");
+  return { ...attempt, status: "submitted", submitted_at: attempt.deadline_at };
 }

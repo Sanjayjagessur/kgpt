@@ -22,7 +22,7 @@ function part(label: string, marks: number, extra: Partial<MockPart> = {}): Mock
             { point: "Correct method", marks: marks - 1, kind: "method" },
             { point: "Correct answer", marks: 1, kind: "answer" },
           ],
-    modelAnswer: "42",
+    modelAnswer: "Fixture model answer: 42",
     ...extra,
   };
 }

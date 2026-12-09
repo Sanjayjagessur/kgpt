@@ -55,10 +55,14 @@ export default async function ExamPage(props: Props) {
           <h2 id="exam-title" className="text-2xl font-bold">
             {t("examTitle")}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("examBody", { count: questions.length, marks: totalMarks })}</p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {t("examBody", { count: questions.length, marks: totalMarks })}
+          </p>
         </div>
         {scored.length > 0 && (
-          <p className="text-sm font-semibold">{t("examProgress", { awarded, possible, done: scored.length, total: questions.length })}</p>
+          <p className="text-sm font-semibold">
+            {t("examProgress", { awarded, possible, done: scored.length, total: questions.length })}
+          </p>
         )}
       </div>
 
@@ -68,7 +72,7 @@ export default async function ExamPage(props: Props) {
         ))}
       </div>
 
-      <p className="flex gap-2 text-xs text-muted-foreground">
+      <p className="text-muted-foreground flex gap-2 text-xs">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         {t("markingNote")}
       </p>

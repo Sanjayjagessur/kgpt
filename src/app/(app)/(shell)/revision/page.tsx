@@ -51,19 +51,19 @@ export default async function RevisionPage() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Today's flashcard queue */}
-        <section aria-labelledby="due-title" className="flex flex-col rounded-xl bg-card p-5 shadow-sm">
+        <section aria-labelledby="due-title" className="bg-card flex flex-col rounded-xl p-5 shadow-sm">
           <div className="flex items-start gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+            <span className="bg-secondary text-secondary-foreground flex size-12 shrink-0 items-center justify-center rounded-full">
               <CalendarCheck className="size-6" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 id="due-title" className="text-sm font-bold text-muted-foreground">
+              <h2 id="due-title" className="text-muted-foreground text-sm font-bold">
                 {t("dueTitle")}
               </h2>
-              <p className="mt-0.5 font-heading text-2xl font-extrabold tracking-tight">
+              <p className="font-heading mt-0.5 text-2xl font-extrabold tracking-tight">
                 {due > 0 ? t("dueCards", { count: due }) : t("caughtUp")}
               </p>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="text-muted-foreground mt-1 text-sm">
                 {due > 0 ? t("dueBody") : totalCards ? t("caughtUpBody") : t("noCardsBody")}
               </p>
             </div>
@@ -81,31 +81,31 @@ export default async function RevisionPage() {
             <Link
               href={revisionHref(last.subjectId, last.unitId, last.kind)}
               style={subjectStyle(last.subjectId)}
-              className="group bg-subject-tint flex h-full items-center gap-4 rounded-xl p-5 transition-transform duration-200 ease-out-soft hover:-translate-y-0.5 active:scale-[0.99] motion-reduce:transform-none"
+              className="group bg-subject-tint ease-out-soft flex h-full items-center gap-4 rounded-xl p-5 transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.99] motion-reduce:transform-none"
             >
               <SubjectArt subject={last.subjectId} className="hidden w-16 shrink-0 sm:block" />
               <span className="min-w-0 flex-1">
-                <span id="continue-revision-title" className="block text-sm font-bold text-muted-foreground">
+                <span id="continue-revision-title" className="text-muted-foreground block text-sm font-bold">
                   {t("continueTitle")}
                 </span>
                 <span className="text-subject-ink mt-1 block text-xs font-bold">{ts(last.subjectId)}</span>
                 <span className="mt-0.5 block truncate text-lg font-bold">{localized(last.unitTitle, locale)}</span>
-                <span className="mt-0.5 block text-sm text-muted-foreground">{t(`tabs.${last.kind}`)}</span>
+                <span className="text-muted-foreground mt-0.5 block text-sm">{t(`tabs.${last.kind}`)}</span>
               </span>
-              <span className="bg-subject flex size-11 shrink-0 items-center justify-center rounded-full text-card transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transform-none">
+              <span className="bg-subject text-card flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transform-none">
                 <ArrowRight className="size-5" aria-hidden="true" />
               </span>
             </Link>
           ) : (
             <div className="flex h-full items-center gap-4 rounded-xl border border-dashed p-5">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+              <span className="bg-secondary text-secondary-foreground flex size-12 shrink-0 items-center justify-center rounded-full">
                 <Sparkles className="size-5" aria-hidden="true" />
               </span>
               <div>
                 <h2 id="continue-revision-title" className="font-bold">
                   {t("startTitle")}
                 </h2>
-                <p className="text-sm text-muted-foreground">{t("startBody")}</p>
+                <p className="text-muted-foreground text-sm">{t("startBody")}</p>
               </div>
             </div>
           )}
@@ -124,7 +124,7 @@ export default async function RevisionPage() {
               <li key={s.id} style={subjectStyle(s.id)}>
                 <Link
                   href={`/revision/${s.id}`}
-                  className="flex min-h-14 items-center gap-3 rounded-xl bg-card p-3 shadow-sm transition-shadow hover:shadow-md"
+                  className="bg-card flex min-h-14 items-center gap-3 rounded-xl p-3 shadow-sm transition-shadow hover:shadow-md"
                 >
                   <span className="bg-subject-tint flex size-10 shrink-0 items-center justify-center rounded-lg">
                     <SubjectArt subject={s.id} className="w-8" />
@@ -142,23 +142,26 @@ export default async function RevisionPage() {
           {t("recentTitle")}
         </h2>
         {recent.length === 0 ? (
-          <p className="flex items-center gap-2 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+          <p className="text-muted-foreground flex items-center gap-2 rounded-xl border border-dashed p-5 text-sm">
             <ClipboardCheck className="size-4 shrink-0" aria-hidden="true" />
             {t("recentEmpty")}
           </p>
         ) : (
-          <ul className="divide-y rounded-xl bg-card shadow-sm">
+          <ul className="bg-card divide-y rounded-xl shadow-sm">
             {recent.map((a) => {
               const Icon = KIND_ICON[a.kind];
               return (
                 <li key={`${a.kind}-${a.at}`} style={subjectStyle(a.subjectId)}>
-                  <Link href={revisionHref(a.subjectId, a.unitId, a.kind)} className="flex items-center gap-3 p-4 transition-colors hover:bg-muted/50">
+                  <Link
+                    href={revisionHref(a.subjectId, a.unitId, a.kind)}
+                    className="hover:bg-muted/50 flex items-center gap-3 p-4 transition-colors"
+                  >
                     <span className="bg-subject-soft text-subject-ink flex size-9 shrink-0 items-center justify-center rounded-full">
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{localized(a.unitTitle, locale)}</span>
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="text-muted-foreground block text-xs">
                         {ts(a.subjectId)} · {format.relativeTime(new Date(a.at), now)}
                       </span>
                     </span>

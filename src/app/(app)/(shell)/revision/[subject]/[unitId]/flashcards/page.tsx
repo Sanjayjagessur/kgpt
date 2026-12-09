@@ -55,17 +55,17 @@ export default async function FlashcardsPage(props: Props) {
     }
     return (
       <section aria-labelledby="deck-title" className="space-y-6">
-        <div className="rounded-xl bg-card p-5 shadow-sm sm:p-6">
+        <div className="bg-card rounded-xl p-5 shadow-sm sm:p-6">
           <h2 id="deck-title" className="text-2xl font-bold">
             {t("deckTitle", { count: deck.cards.length })}
           </h2>
-          <p className="mt-2 text-muted-foreground">{t("deckBody")}</p>
+          <p className="text-muted-foreground mt-2">{t("deckBody")}</p>
           <div className="mt-5">
             <AddDeckButton unitId={unit.id} count={deck.cards.length} />
           </div>
         </div>
         <div>
-          <h3 className="mb-3 text-sm font-bold text-muted-foreground">{t("deckPreview")}</h3>
+          <h3 className="text-muted-foreground mb-3 text-sm font-bold">{t("deckPreview")}</h3>
           <ul lang={lang} className="grid gap-3 sm:grid-cols-3">
             {deck.cards.slice(0, 3).map((card, i) => (
               <li key={i} className="rounded-xl border-2 border-dashed p-4">
@@ -81,11 +81,17 @@ export default async function FlashcardsPage(props: Props) {
   if (practice === "1") {
     return (
       <div lang={lang}>
-        <p className="mb-4 flex items-center gap-2 rounded-lg bg-secondary p-3 text-sm font-semibold text-secondary-foreground">
+        <p className="bg-secondary text-secondary-foreground mb-4 flex items-center gap-2 rounded-lg p-3 text-sm font-semibold">
           <Repeat className="size-4 shrink-0" aria-hidden="true" />
           {t("practiceNote")}
         </p>
-        <FlashcardSession cards={cards.all} today={today} persist={false} doneHref={here} doneLabel={t("backToCards")} />
+        <FlashcardSession
+          cards={cards.all}
+          today={today}
+          persist={false}
+          doneHref={here}
+          doneLabel={t("backToCards")}
+        />
       </div>
     );
   }
@@ -94,19 +100,23 @@ export default async function FlashcardsPage(props: Props) {
 
   return (
     <div className="space-y-6">
-      <dl className="grid grid-cols-3 gap-2 rounded-xl bg-card p-4 text-center shadow-sm">
+      <dl className="bg-card grid grid-cols-3 gap-2 rounded-xl p-4 text-center shadow-sm">
         <div>
-          <dt className="text-xs font-semibold text-muted-foreground">{t("statCards")}</dt>
+          <dt className="text-muted-foreground text-xs font-semibold">{t("statCards")}</dt>
           <dd className="font-heading text-2xl font-extrabold tabular-nums">{cards.all.length}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold text-muted-foreground">{t("statDue")}</dt>
-          <dd className="font-heading text-2xl font-extrabold tabular-nums text-primary">{cards.due.length}</dd>
+          <dt className="text-muted-foreground text-xs font-semibold">{t("statDue")}</dt>
+          <dd className="font-heading text-primary text-2xl font-extrabold tabular-nums">{cards.due.length}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold text-muted-foreground">{t("statNext")}</dt>
+          <dt className="text-muted-foreground text-xs font-semibold">{t("statNext")}</dt>
           <dd className="mt-1.5 text-sm font-bold">
-            {cards.due.length > 0 ? t("today") : nextDue ? format.dateTime(nextDue, { day: "numeric", month: "short", timeZone: "UTC" }) : "–"}
+            {cards.due.length > 0
+              ? t("today")
+              : nextDue
+                ? format.dateTime(nextDue, { day: "numeric", month: "short", timeZone: "UTC" })
+                : "–"}
           </dd>
         </div>
       </dl>
@@ -123,13 +133,15 @@ export default async function FlashcardsPage(props: Props) {
         </div>
       ) : (
         <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-10 text-center">
-          <span className="mb-4 flex size-14 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+          <span className="bg-secondary text-secondary-foreground mb-4 flex size-14 items-center justify-center rounded-full">
             <CalendarClock className="size-6" aria-hidden="true" />
           </span>
           <h2 className="text-lg font-bold">{t("unitCaughtUp")}</h2>
-          <p className="mt-1 max-w-[44ch] text-sm text-muted-foreground">
+          <p className="text-muted-foreground mt-1 max-w-[44ch] text-sm">
             {nextDue
-              ? t("unitCaughtUpBody", { date: format.dateTime(nextDue, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) })
+              ? t("unitCaughtUpBody", {
+                  date: format.dateTime(nextDue, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
+                })
               : t("caughtUpBody")}
           </p>
           <ButtonLink href={`${here}?practice=1`} variant="outline" className="mt-6">

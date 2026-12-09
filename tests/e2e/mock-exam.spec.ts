@@ -101,3 +101,81 @@ test.describe("start a mock (API)", () => {
     expect(validatePaper(parsed, await mathsUnitIds(admin))).toEqual({ ok: true });
   });
 });
+
+async function axe(page: import("@playwright/test").Page, label: string) {
+  const { default: AxeBuilder } = await import("@axe-core/playwright");
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(results.violations.map((v) => `${label}: ${v.id} (${v.nodes[0]?.target})`)).toEqual([]);
+}
+
+test.describe("sitting a mock on screen", () => {
+  test.skip(!switchedOn, "MOCK_EXAMS_ENABLED is off");
+
+  test("the card shows for Grade 9 maths only", async ({ page }) => {
+    await grade9(page, "card");
+    await page.goto("/revision/mathematics");
+    await expect(page.getByRole("heading", { name: "NCE Mathematics mock exam" })).toBeVisible();
+    await page.getByRole("link", { name: /mock exam/i }).first().click();
+    await expect(page).toHaveURL(/\/revision\/mathematics\/mock$/);
+    await expect(page.locator("h1")).toHaveText("NCE Mathematics mock exam");
+    await axe(page, "mock home");
+  });
+
+  test("a Grade 10 student sees no card and no mock pages", async ({ page }) => {
+    await grade9(page, "card10", 10);
+    await page.goto("/revision/mathematics");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("NCE Mathematics mock exam")).toHaveCount(0);
+    // Streamed pages answer 200 before notFound() runs, so check what the student sees.
+    await page.goto("/revision/mathematics/mock");
+    await expect(page.getByRole("heading", { name: "We can't find that page" })).toBeVisible();
+  });
+
+  test("answers survive a refresh and the timer keeps the server deadline", async ({ page }) => {
+    const s = await grade9(page, "sit");
+    const { attemptId } = await seedMockAttempt(adminClient()!, s.id, { status: "ready" });
+    await page.goto(`/revision/mathematics/mock/${attemptId}`);
+    await page.getByRole("button", { name: "Start the timer and begin" }).click();
+
+    // The fixture's Q1 is multiple choice; Q11 a 4-mark short answer.
+    const q1 = page.getByRole("group", { name: "Question 1" });
+    await q1.locator("label").nth(2).click();
+    await page.getByLabel("Answer to question 11").fill("x = 7");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+    const before = await page.getByTestId("time-left").getAttribute("data-deadline");
+
+    await page.reload();
+    await expect(page.getByRole("group", { name: "Question 1" }).getByRole("radio").nth(2)).toBeChecked();
+    await expect(page.getByLabel("Answer to question 11")).toHaveValue("x = 7");
+    expect(await page.getByTestId("time-left").getAttribute("data-deadline")).toBe(before);
+    await expect(page.getByTestId("time-left")).toHaveText(/^1:59:|^2:00:/);
+
+    // The page never carries the mark scheme or model answers.
+    const html = await page.content();
+    // As object fields (plain or escaped in the RSC payload), not UI message keys like "markSchemeTitle".
+    // "modelAnswer" is also a UI message key, so model answers are checked by the fixture's text.
+    expect(html).not.toMatch(/markScheme\\*"\s*:/);
+    expect(html).not.toMatch(/correctOption\\*"\s*:/);
+    expect(html).not.toContain("Fixture model answer");
+    expect(html).not.toContain("Correct method");
+    await axe(page, "exam");
+  });
+
+  test("an attempt left open past its deadline is submitted when reopened", async ({ page }) => {
+    const s = await grade9(page, "late");
+    const admin = adminClient()!;
+    const started = new Date(Date.now() - 123 * 60_000);
+    const deadline = new Date(started.getTime() + 120 * 60_000);
+    const { attemptId } = await seedMockAttempt(admin, s.id, {
+      status: "in_progress",
+      started_at: started.toISOString(),
+      deadline_at: deadline.toISOString(),
+      answers: { "1": { answer: "", working: "", option: 1 } },
+    });
+    await page.goto(`/revision/mathematics/mock/${attemptId}`);
+    await expect(page.getByRole("heading", { name: /time is up/i })).toBeVisible();
+    const { data } = await admin.from("mock_attempts").select("status, submitted_at").eq("id", attemptId).single();
+    expect(data!.status).toBe("submitted");
+    expect(new Date(data!.submitted_at!).getTime()).toBe(deadline.getTime());
+  });
+});

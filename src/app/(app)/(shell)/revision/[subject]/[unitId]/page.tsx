@@ -56,8 +56,8 @@ export default async function UnitSummaryPage(props: Props) {
         </h2>
         <ol className="space-y-3">
           {summary.keyIdeas.map((idea, i) => (
-            <li key={i} className="flex gap-4 rounded-xl bg-card p-4 shadow-sm sm:p-5">
-              <span className="bg-subject-soft text-subject-ink flex size-8 shrink-0 items-center justify-center rounded-full font-heading text-sm font-extrabold">
+            <li key={i} className="bg-card flex gap-4 rounded-xl p-4 shadow-sm sm:p-5">
+              <span className="bg-subject-soft text-subject-ink font-heading flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold">
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1">
@@ -92,14 +92,14 @@ export default async function UnitSummaryPage(props: Props) {
           <h2 id="terms-title" className="mb-4 text-2xl font-bold">
             {tl("keyTerms")}
           </h2>
-          <dl className="grid gap-x-6 gap-y-3 rounded-xl bg-card p-4 shadow-sm sm:grid-cols-[auto_1fr] sm:p-5">
+          <dl className="bg-card grid gap-x-6 gap-y-3 rounded-xl p-4 shadow-sm sm:grid-cols-[auto_1fr] sm:p-5">
             {summary.keyTerms.map((term) => (
               <div key={term.term} className="contents">
                 <dt>
                   <Markdown className="text-base font-semibold">{term.term}</Markdown>
                 </dt>
                 <dd>
-                  <Markdown className="text-base text-muted-foreground">{term.definition}</Markdown>
+                  <Markdown className="text-muted-foreground text-base">{term.definition}</Markdown>
                 </dd>
               </div>
             ))}
@@ -109,9 +109,9 @@ export default async function UnitSummaryPage(props: Props) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         {summary.commonMistakes.length > 0 && (
-          <section aria-labelledby="mistakes-title" className="rounded-xl bg-sunken p-4 sm:p-5">
+          <section aria-labelledby="mistakes-title" className="bg-sunken rounded-xl p-4 sm:p-5">
             <h2 id="mistakes-title" className="mb-3 flex items-center gap-2 text-lg font-bold">
-              <CircleAlert className="size-5 text-muted-foreground" aria-hidden="true" />
+              <CircleAlert className="text-muted-foreground size-5" aria-hidden="true" />
               {t("commonMistakes")}
             </h2>
             <ul className="space-y-2">
@@ -124,7 +124,10 @@ export default async function UnitSummaryPage(props: Props) {
           </section>
         )}
         {summary.examTips.length > 0 && (
-          <section aria-labelledby="tips-title" className="rounded-xl bg-secondary p-4 text-secondary-foreground sm:p-5">
+          <section
+            aria-labelledby="tips-title"
+            className="bg-secondary text-secondary-foreground rounded-xl p-4 sm:p-5"
+          >
             <h2 id="tips-title" className="mb-3 flex items-center gap-2 text-lg font-bold">
               <Lightbulb className="size-5" aria-hidden="true" />
               {t("examTips")}
@@ -140,11 +143,11 @@ export default async function UnitSummaryPage(props: Props) {
         )}
       </div>
 
-      <section aria-labelledby="next-title" className="rounded-xl bg-card p-4 shadow-sm sm:p-5">
+      <section aria-labelledby="next-title" className="bg-card rounded-xl p-4 shadow-sm sm:p-5">
         <h2 id="next-title" className="font-bold">
           {t("nextTitle")}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t("nextBody")}</p>
+        <p className="text-muted-foreground mt-1 text-sm">{t("nextBody")}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <ButtonLink href={revisionHref(unit.subject_id, unit.id, "flashcards")}>
             <Layers aria-hidden="true" />
@@ -161,7 +164,7 @@ export default async function UnitSummaryPage(props: Props) {
         </div>
       </section>
 
-      <p className="flex gap-2 text-xs text-muted-foreground">
+      <p className="text-muted-foreground flex gap-2 text-xs">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         {tl("aiNote")}
       </p>
