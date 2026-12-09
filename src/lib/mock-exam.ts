@@ -86,6 +86,88 @@ function isMcq(p: MockPart) {
   return p.options.length > 0;
 }
 
+/**
+ * Deals the units out to the sections so no two sections test the same unit:
+ * bigger sections (by weight) get more units, and each grade is spread across
+ * sections. Shuffled, so each paper differs. With fewer units than sections,
+ * every section gets them all.
+ */
+export function splitUnits<T extends { grade: number }>(
+  units: readonly T[],
+  weights: readonly number[],
+  random: () => number = Math.random,
+): T[][] {
+  if (units.length < weights.length) return weights.map(() => [...units]);
+  const shuffled = [...units];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  shuffled.sort((a, b) => a.grade - b.grade); // stable: shuffled within each grade
+  const groups: T[][] = weights.map(() => []);
+  // Each grade is dealt starting from a different section, so small sections still see every grade.
+  const offset = Math.floor(random() * weights.length);
+  let grade = -1;
+  let start = offset;
+  for (const unit of shuffled) {
+    if (unit.grade !== grade) {
+      grade = unit.grade;
+      start = (start + 1) % weights.length;
+    }
+    // The section furthest below its share takes the unit; ties go round from `start`.
+    let best = -1;
+    for (let k = 0; k < weights.length; k++) {
+      const i = (start + k) % weights.length;
+      const hasGrade = groups[i].some((u) => u.grade === grade);
+      if (best === -1) {
+        best = i;
+        continue;
+      }
+      const bestHas = groups[best].some((u) => u.grade === grade);
+      if (hasGrade !== bestHas) {
+        if (!hasGrade) best = i;
+        continue;
+      }
+      if (groups[i].length / weights[i] < groups[best].length / weights[best]) best = i;
+    }
+    groups[best].push(unit);
+  }
+  return groups;
+}
+
+/** Most parts in one basic short-answer question ((a), (b), (c)). */
+export const MOCK_SHORT_MAX_PARTS = 3;
+
+/** A question with several parts labels each one, and no label twice. */
+export function questionProblem(q: MockQuestion): string | null {
+  if (q.parts.length < 2) return null;
+  const labels = q.parts.map((p) => p.label.trim());
+  if (labels.some((l) => !l) || new Set(labels).size !== labels.length) return `question ${q.number}: part labels`;
+  return null;
+}
+
+/** Most marks for a one-part basic short answer (method marks, not a long problem). */
+export const MOCK_SHORT_MAX_MARKS = 5;
+
+/** Fewest one-mark short answers section B opens with, like the real paper. */
+export const MOCK_ONE_MARK_MIN = 5;
+
+/**
+ * NCE rule for basic short answers: a question with two or more parts gives one
+ * mark per part. Section B also opens with a run of one-mark items.
+ */
+export function basicShortAnswerProblem(questions: readonly MockQuestion[]): string | null {
+  for (const q of questions) {
+    if (q.parts.length > MOCK_SHORT_MAX_PARTS) return `question ${q.number}: ${q.parts.length} parts`;
+    if (q.parts.length > 1 && q.parts.some((p) => p.marks !== 1)) return `question ${q.number}: one mark per part`;
+    if (q.parts.length === 1 && q.parts[0].marks > MOCK_SHORT_MAX_MARKS)
+      return `question ${q.number}: ${q.parts[0].marks} marks in one part`;
+  }
+  const oneMark = questions.filter((q) => q.parts.length === 1 && q.parts[0].marks === 1).length;
+  if (oneMark < MOCK_ONE_MARK_MIN) return `${oneMark} one-mark items`;
+  return null;
+}
+
 /** Checks one part's marks, mark scheme and options; null when the part is usable. */
 export function partProblem(p: MockPart): string | null {
   if (!Number.isInteger(p.marks) || p.marks < 1) return "marks";

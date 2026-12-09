@@ -67,10 +67,23 @@ ${section.brief}
 The other sections (written by others; do not repeat their kind of question):
 ${others}
 
-Units the paper may test (Grades 7 to 9):
+Units this section tests (the other sections test other units). Use only these unitIds:
 ${unitList(input.units)}
 
 Spread this section across different units, and keep each modelAnswer short: the key working steps and the final answer.`;
+}
+
+export const MOCK_REPEAT_SYSTEM = `You check a Grade 9 NCE Mathematics mock paper for repetition before students sit it. A real exam never asks the same thing twice. Report a pair of questions when they test the same fact or the same skill on the same or near-identical numbers, or reuse the same figure or the same context (for example two bus-speed questions, or the same triangle sides). Questions on the same topic that test different skills are fine. For each pair, report the later question. Report nothing when there is no repetition.`;
+
+const FIGURES = /```[\s\S]*?```/g;
+
+export function mockRepeatPrompt(paper: ClientPaper) {
+  const lines = paper.questions.map((q) => {
+    const stem = q.stem ? `${q.stem.replace(FIGURES, "[figure]")} ` : "";
+    const parts = q.parts.map((p) => `${p.label ? `(${p.label}) ` : ""}${p.text.replace(FIGURES, "[figure]")}`).join(" ");
+    return `Question ${q.number}: ${stem}${parts}`;
+  });
+  return `The paper:\n\n${lines.join("\n")}`;
 }
 
 /** Rewriting the questions whose answers could not be confirmed. */

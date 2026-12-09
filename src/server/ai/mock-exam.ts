@@ -10,7 +10,10 @@ import {
   MockQuestionSchema,
   paperForClient,
   partKey,
+  basicShortAnswerProblem,
   partProblem,
+  questionProblem,
+  splitUnits,
   validatePaper,
   type MockPaper,
   type MockQuestion,
@@ -22,8 +25,10 @@ import { MODELS } from "./models";
 import {
   MOCK_COMPARE_SYSTEM,
   MOCK_PAPER_SYSTEM,
+  MOCK_REPEAT_SYSTEM,
   MOCK_SOLVE_SYSTEM,
   mockComparePrompt,
+  mockRepeatPrompt,
   mockSectionPrompt,
   mockRewritePrompt,
   mockSolvePrompt,
@@ -98,15 +103,15 @@ const SECTIONS: MockSection[] = [
     marks: 10,
     level: "basic",
     brief:
-      'Section A, multiple choice: exactly 10 questions of type "mcq", each with a single one-mark part with 4 options and one correct answer (label ""). Basic recall and simple skills, each from a different unit.',
+      'Section A, multiple choice: exactly 10 questions of type "mcq", each with a single one-mark part with 4 options and one correct answer (label ""). Basic recall and simple skills, spread across your units.',
   },
   {
     id: "B",
-    questions: [9, 12],
+    questions: [9, 14],
     marks: 40,
     level: "basic",
     brief:
-      'Section B, basic short answers: questions of type "short" (no multiple choice). Start with several one-mark items (work out, simplify, convert, state), then short questions worth 2 to 4 marks, some with parts (a), (b). One-part questions worth 2 or more marks give method marks.',
+      'Section B, basic short answers: questions of type "short" (no multiple choice). Start with 6 one-mark items, each a single part (work out, simplify, convert, state). Then short questions: a question with 2 or 3 parts (a), (b), (c) gives exactly 1 mark per part, each part testing something different; a one-part question is worth 2 to 5 marks and gives method marks. For example: 6 one-mark items, 2 three-part questions and 6 one-part questions of 4 or 5 marks.',
   },
   {
     id: "C",
@@ -133,6 +138,10 @@ const SectionSchema = z.object({
 function sectionProblem(section: MockSection, questions: MockQuestion[]): string | null {
   const [min, max] = section.questions;
   if (questions.length < min || questions.length > max) return `${questions.length} questions`;
+  for (const q of questions) {
+    const problem = questionProblem(q);
+    if (problem) return problem;
+  }
   const parts = questions.flatMap((q) => q.parts);
   for (const p of parts) {
     const problem = partProblem(p);
@@ -143,6 +152,7 @@ function sectionProblem(section: MockSection, questions: MockQuestion[]): string
   if (questions.some((q) => q.level !== section.level)) return "wrong level";
   const mcq = parts.filter((p) => p.options.length > 0).length;
   if (section.id === "A" ? mcq !== 10 || parts.length !== 10 : mcq !== 0) return `${mcq} multiple-choice parts`;
+  if (section.id === "B") return basicShortAnswerProblem(questions);
   return null;
 }
 
@@ -181,7 +191,12 @@ async function writeSection(section: MockSection, units: UnitForPrompt[]): Promi
 
 /** Writes all sections in parallel and joins them into one paper, numbered 1, 2, 3… */
 async function generatePaper(units: UnitForPrompt[]): Promise<MockPaper> {
-  const sections = await Promise.all(SECTIONS.map((s) => writeSection(s, units)));
+  // Each section tests its own units, so sections written in parallel don't repeat each other.
+  const shares = splitUnits(
+    units,
+    SECTIONS.map((s) => s.questions[1]),
+  );
+  const sections = await Promise.all(SECTIONS.map((s, i) => writeSection(s, shares[i])));
   let n = 0;
   return { questions: sections.flat().map((q) => ({ ...q, number: ++n })) };
 }
@@ -301,6 +316,44 @@ function sameShape(a: MockQuestion, b: MockQuestion) {
   );
 }
 
+const RepeatSchema = z.object({
+  repeats: z.array(
+    z.object({
+      question: z.number().int().describe("The later question number of the pair"),
+      repeats: z.number().int().describe("The earlier question it repeats"),
+      why: z.string().describe("What the two questions share, in a few words"),
+    }),
+  ),
+});
+
+/**
+ * Questions that repeat an earlier one (same fact, skill with the same numbers,
+ * or the same figure). Reads the whole paper at once; the answer check sees
+ * only groups. A failed check never fails the paper.
+ */
+async function repeatedQuestions(paper: MockPaper): Promise<Map<number, string>> {
+  const started = Date.now();
+  try {
+    const response = await anthropic().messages.parse({
+      model: MODELS.fast,
+      max_tokens: 4000,
+      system: MOCK_REPEAT_SYSTEM,
+      output_config: { format: zodOutputFormat(RepeatSchema) },
+      messages: [{ role: "user", content: mockRepeatPrompt(paperForClient(paper)) }],
+    });
+    logUsage("repeat check", started, response.usage);
+    const numbers = new Set(paper.questions.map((q) => q.number));
+    return new Map(
+      (response.parsed_output?.repeats ?? [])
+        .filter((r) => numbers.has(r.question) && r.question !== r.repeats)
+        .map((r) => [r.question, `it repeats question ${r.repeats} (${r.why}); write a question on a different skill`]),
+    );
+  } catch (err) {
+    console.warn("mock repeat check failed, skipped:", (err as Error).message.slice(0, 160));
+    return new Map();
+  }
+}
+
 async function rewriteQuestions(
   units: UnitForPrompt[],
   old: MockQuestion[],
@@ -348,8 +401,15 @@ export async function writeMockPaper(): Promise<{ paperId: string }> {
     // The independent solution runs on groups of questions in parallel, to stay within the time limit.
     const groups: MockQuestion[][] = [];
     for (let i = 0; i < toCheck.length; i += CHECK_GROUP) groups.push(toCheck.slice(i, i + CHECK_GROUP));
-    const results = await Promise.all(groups.map((g) => disputedQuestions(g)));
-    disputed = new Map([...questionsWithBrokenFigures({ questions: toCheck }), ...results.flatMap((r) => [...r])]);
+    const [repeats, ...results] = await Promise.all([
+      round === 0 ? repeatedQuestions(paper) : Promise.resolve(new Map<number, string>()),
+      ...groups.map((g) => disputedQuestions(g)),
+    ]);
+    disputed = new Map([
+      ...repeats,
+      ...questionsWithBrokenFigures({ questions: toCheck }),
+      ...results.flatMap((r) => [...r]),
+    ]);
     if (disputed.size === 0) break;
     // A paper with this many wrong answers isn't worth patching question by question.
     if (disputed.size > MAX_DISPUTED_QUESTIONS) {
