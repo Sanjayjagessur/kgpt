@@ -1,0 +1,184 @@
+import { expect, test } from "@playwright/test";
+import {
+  answerWindowOpen,
+  combineResult,
+  countsTowardLimit,
+  gradeFor,
+  markMcq,
+  mergeRemark,
+  MOCK_GRACE_MS,
+  paperForClient,
+  partKey,
+  validatePaper,
+  type MockAnswer,
+  type MockPaper,
+  type MockStatus,
+  type PartMark,
+} from "../../src/lib/mock-exam";
+import { FIXTURE_UNITS, fixturePaper } from "./helpers/mock-paper";
+
+// Pure logic: no browser or server needed, so run it once.
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "pure logic runs in one project");
+});
+
+const U = new Set<string>(FIXTURE_UNITS);
+const clone = (p: MockPaper): MockPaper => structuredClone(p);
+const q = (p: MockPaper, n: number) => p.questions.find((x) => x.number === n)!;
+const mark = (awarded: number, extra: Partial<PartMark> = {}): Omit<PartMark, "marks"> => ({
+  key: "",
+  awarded,
+  comment: "",
+  readable: true,
+  transcription: "",
+  page: null,
+  ...extra,
+});
+
+test("validatePaper accepts the fixture", () => {
+  expect(validatePaper(fixturePaper(), U)).toEqual({ ok: true });
+});
+
+test.describe("validatePaper rejects", () => {
+  const bad = (label: string, change: (p: MockPaper) => void) =>
+    test(label, () => {
+      const p = clone(fixturePaper());
+      change(p);
+      expect(validatePaper(p, U).ok).toBe(false);
+    });
+
+  bad("total 99", (p) => {
+    const part = q(p, 11).parts[0];
+    part.marks = 3;
+    part.markScheme = [
+      { point: "m", marks: 2, kind: "method" },
+      { point: "a", marks: 1, kind: "answer" },
+    ];
+  });
+  bad("9 mcq parts", (p) => {
+    const part = q(p, 1).parts[0];
+    part.options = [];
+    part.correctOption = -1;
+  });
+  bad("an mcq with 3 options", (p) => {
+    q(p, 2).parts[0].options = ["A", "B", "C"];
+  });
+  bad("24 questions", (p) => {
+    p.questions = p.questions.slice(0, 24);
+  });
+  bad("36 questions", (p) => {
+    for (let n = 31; n <= 36; n++) p.questions.push({ ...structuredClone(q(p, 11)), number: n });
+  });
+  bad("a mark scheme that does not add up", (p) => {
+    q(p, 12).parts[0].markScheme[0].marks -= 1;
+  });
+  bad("basic at 61% by marks", (p) => {
+    // Move 11 intermediate/proficient marks to basic: Q21–Q23 (15 marks) become basic → 65%.
+    for (const n of [21, 22, 23]) q(p, n).level = "basic";
+  });
+  bad("a unit outside the list", (p) => {
+    q(p, 5).unitId = "44444444-4444-4444-8444-444444444444";
+  });
+  bad("correctOption 4", (p) => {
+    q(p, 3).parts[0].correctOption = 4;
+  });
+});
+
+test("paperForClient hides answers", () => {
+  const json = JSON.stringify(paperForClient(fixturePaper()));
+  expect(json).not.toContain("markScheme");
+  expect(json).not.toContain("modelAnswer");
+  expect(json).not.toContain("correctOption");
+});
+
+test("gradeFor boundaries", () => {
+  const cases: [number, number][] = [
+    [100, 1], [85, 1], [84, 2], [75, 2], [74, 3], [65, 3], [64, 4], [55, 4], [45, 5], [35, 6], [34, 7], [0, 7],
+  ];
+  for (const [total, grade] of cases) expect(gradeFor(total), `total ${total}`).toBe(grade);
+});
+
+test("combineResult clamps and totals", () => {
+  const p = fixturePaper();
+  // Q25(a) is worth 2, Q25(b) 3, Q11 4.
+  const marks = new Map([
+    ["25b", mark(7)],
+    ["25a", mark(-2)],
+    ["11", mark(2.6)],
+  ]);
+  const r = combineResult(p, marks);
+  const by = new Map(r.parts.map((x) => [x.key, x]));
+  expect(by.get("25b")!.awarded).toBe(3);
+  expect(by.get("25a")!.awarded).toBe(0);
+  expect(by.get("11")!.awarded).toBe(3);
+  expect(by.get("12")!.awarded).toBe(0);
+  expect(by.get("12")!.marks).toBe(4);
+  expect(r.total).toBe(6);
+  expect(r.parts).toHaveLength(p.questions.reduce((n, x) => n + x.parts.length, 0));
+});
+
+test("combineResult weak units", () => {
+  const p = fixturePaper();
+  // Full marks everywhere except Q11 (unit index 11 % 3 = 2) loses 4, Q12 (index 0) loses 1.
+  const marks = new Map<string, Omit<PartMark, "marks">>();
+  for (const x of p.questions) for (const part of x.parts) marks.set(partKey(x, part), mark(part.marks));
+  marks.set("11", mark(0));
+  marks.set("12", mark(3));
+  const r = combineResult(p, marks);
+  expect(r.total).toBe(95);
+  expect(r.weakUnits).toEqual([
+    { unitId: FIXTURE_UNITS[2], lost: 4 },
+    { unitId: FIXTURE_UNITS[0], lost: 1 },
+  ]);
+});
+
+test("markMcq", () => {
+  const p = fixturePaper();
+  const ans = (option: number | null): MockAnswer => ({ answer: "", working: "", option });
+  // Q1 correctOption 1, Q2 correctOption 2.
+  const m = markMcq(p, { "1": ans(1), "2": ans(0), "3": ans(null), "11": ans(2) });
+  expect(m.get("1")!.awarded).toBe(1);
+  expect(m.get("2")!.awarded).toBe(0);
+  expect(m.get("3")!.awarded).toBe(0);
+  expect(m.get("4")!.awarded).toBe(0); // unanswered
+  expect(m.has("11")).toBe(false);
+  expect(m.size).toBe(10);
+});
+
+test("mergeRemark only replaces unreadable parts", () => {
+  const p = fixturePaper();
+  const first = combineResult(
+    p,
+    new Map([
+      ["11", mark(4)],
+      ["12", mark(0, { readable: false, comment: "Couldn't read" })],
+    ]),
+  );
+  const merged = mergeRemark(
+    first,
+    p,
+    new Map([
+      ["11", mark(1)],
+      ["12", mark(3)],
+    ]),
+  );
+  const by = new Map(merged.parts.map((x) => [x.key, x]));
+  expect(by.get("11")!.awarded).toBe(4);
+  expect(by.get("12")!.awarded).toBe(3);
+  expect(by.get("12")!.readable).toBe(true);
+  expect(merged.total).toBe(7);
+});
+
+test("answerWindowOpen", () => {
+  const deadline = new Date("2026-12-10T10:00:00Z");
+  const at = (s: number) => new Date(deadline.getTime() + s * 1000);
+  expect(MOCK_GRACE_MS).toBe(120_000);
+  expect(answerWindowOpen(deadline, at(119))).toBe(true);
+  expect(answerWindowOpen(deadline, at(120))).toBe(true);
+  expect(answerWindowOpen(deadline, at(121))).toBe(false);
+});
+
+test("countsTowardLimit", () => {
+  const all: MockStatus[] = ["writing", "ready", "in_progress", "submitted", "marking", "marked", "failed", "abandoned"];
+  for (const s of all) expect(countsTowardLimit(s), s).toBe(s !== "failed");
+});

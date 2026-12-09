@@ -1,0 +1,271 @@
+import { z } from "zod";
+
+/**
+ * NCE Mathematics mock exams (Grade 9). Format from the MES N510 specimen paper
+ * and the NCE 2025 paper: 2 hours, 100 marks, no calculator.
+ * See docs/superpowers/specs/2026-12-09-mock-exam-design.md §2.
+ */
+export const MOCK_SUBJECT = "mathematics";
+export const MOCK_GRADE = 9;
+export const MOCK_DURATION_MS = 120 * 60_000;
+export const MOCK_TOTAL_MARKS = 100;
+export const MOCK_MCQ_PARTS = 10;
+export const MOCK_MIN_QUESTIONS = 25;
+export const MOCK_MAX_QUESTIONS = 35;
+export const MOCK_STARTS_PER_DAY = 2;
+/** Saves arriving up to this long after the deadline are still accepted (slow networks). */
+export const MOCK_GRACE_MS = 120_000;
+export const MOCK_MAX_UPLOADS = 30;
+/** Share of the paper's marks per level, in percent, and the allowed deviation. */
+export const LEVEL_TARGETS = { basic: 50, intermediate: 20, proficient: 30 } as const;
+export const LEVEL_TOLERANCE = 10;
+/** Longest typed answer or working, in characters. */
+export const MOCK_MAX_ANSWER_CHARS = 2000;
+
+export type MockStatus = "writing" | "ready" | "in_progress" | "submitted" | "marking" | "marked" | "failed" | "abandoned";
+export type MockMode = "screen" | "paper";
+export const MOCK_STATUSES: readonly MockStatus[] = [
+  "writing",
+  "ready",
+  "in_progress",
+  "submitted",
+  "marking",
+  "marked",
+  "failed",
+  "abandoned",
+];
+
+export const MarkPointSchema = z.object({
+  point: z.string().describe("What the examiner rewards, e.g. 'Correct method: 3 × 4 = 12' or 'Answer: 12 cm'"),
+  marks: z.number().int().describe("Marks for this point (1 or more)"),
+  kind: z
+    .enum(["method", "accuracy", "answer"])
+    .describe("method: credit for correct working even if the answer is wrong; accuracy: a correct intermediate value; answer: the final answer"),
+});
+export type MarkPoint = z.infer<typeof MarkPointSchema>;
+
+export const MockPartSchema = z.object({
+  label: z.string().describe("'' when the question has a single part, otherwise 'a', 'b', 'b(i)'…"),
+  text: z.string().describe("Markdown; maths in $...$; figures as ```svg or ```plot blocks"),
+  marks: z.number().int().describe("Marks for this part; equals the sum of its mark scheme"),
+  answerUnit: z.string().describe("Unit printed after the answer line (cm, Rs, °, …) or ''"),
+  options: z.array(z.string()).describe("Exactly 4 options for a multiple-choice part, otherwise empty"),
+  correctOption: z.number().int().describe("Index 0–3 of the correct option for multiple choice, otherwise -1"),
+  markScheme: z.array(MarkPointSchema),
+  modelAnswer: z.string().describe("Full worked solution in Markdown"),
+});
+export type MockPart = z.infer<typeof MockPartSchema>;
+
+export const MockQuestionSchema = z.object({
+  number: z.number().int().describe("Question number, 1, 2, 3… in paper order"),
+  stem: z.string().describe("Shared text before the parts (Markdown), or ''"),
+  type: z.enum(["mcq", "short", "structured"]),
+  level: z.enum(["basic", "intermediate", "proficient"]),
+  unitId: z.string().describe("The id of the unit this question tests, copied exactly from the list given"),
+  parts: z.array(MockPartSchema),
+});
+export type MockQuestion = z.infer<typeof MockQuestionSchema>;
+
+export const MockPaperSchema = z.object({
+  questions: z
+    .array(MockQuestionSchema)
+    .describe(
+      "25 to 35 questions, 100 marks in total, getting harder through the paper; exactly 10 one-mark multiple-choice parts with 4 options; about 50% of marks basic, 20% intermediate, 30% proficient",
+    ),
+});
+export type MockPaper = z.infer<typeof MockPaperSchema>;
+
+export function partKey(q: Pick<MockQuestion, "number">, p: Pick<MockPart, "label">): string {
+  return `${q.number}${p.label}`;
+}
+
+function isMcq(p: MockPart) {
+  return p.options.length > 0;
+}
+
+/** Checks a generated paper against the NCE format. */
+export function validatePaper(paper: MockPaper, unitIds: ReadonlySet<string>): { ok: true } | { ok: false; reason: string } {
+  const qs = paper.questions;
+  if (qs.length < MOCK_MIN_QUESTIONS || qs.length > MOCK_MAX_QUESTIONS) return { ok: false, reason: `${qs.length} questions` };
+
+  const numbers = new Set<number>();
+  const keys = new Set<string>();
+  const levelMarks = { basic: 0, intermediate: 0, proficient: 0 };
+  let total = 0;
+  let mcqParts = 0;
+  for (const q of qs) {
+    if (numbers.has(q.number)) return { ok: false, reason: `question ${q.number} repeated` };
+    numbers.add(q.number);
+    if (!unitIds.has(q.unitId)) return { ok: false, reason: `question ${q.number}: unknown unit` };
+    if (q.parts.length === 0) return { ok: false, reason: `question ${q.number}: no parts` };
+    for (const p of q.parts) {
+      const key = partKey(q, p);
+      if (keys.has(key)) return { ok: false, reason: `part ${key} repeated` };
+      keys.add(key);
+      if (!Number.isInteger(p.marks) || p.marks < 1) return { ok: false, reason: `part ${key}: marks` };
+      if (p.markScheme.length === 0 || p.markScheme.some((m) => !Number.isInteger(m.marks) || m.marks < 1)) {
+        return { ok: false, reason: `part ${key}: mark scheme` };
+      }
+      if (p.markScheme.reduce((n, m) => n + m.marks, 0) !== p.marks) return { ok: false, reason: `part ${key}: scheme total` };
+      if (isMcq(p)) {
+        mcqParts++;
+        if (p.options.length !== 4) return { ok: false, reason: `part ${key}: options` };
+        if (!Number.isInteger(p.correctOption) || p.correctOption < 0 || p.correctOption > 3) {
+          return { ok: false, reason: `part ${key}: correct option` };
+        }
+        if (p.marks !== 1) return { ok: false, reason: `part ${key}: mcq marks` };
+      } else if (p.correctOption !== -1) {
+        return { ok: false, reason: `part ${key}: correct option without options` };
+      }
+      total += p.marks;
+      levelMarks[q.level] += p.marks;
+    }
+  }
+  if (total !== MOCK_TOTAL_MARKS) return { ok: false, reason: `total ${total}` };
+  if (mcqParts !== MOCK_MCQ_PARTS) return { ok: false, reason: `${mcqParts} mcq parts` };
+  for (const level of Object.keys(LEVEL_TARGETS) as (keyof typeof LEVEL_TARGETS)[]) {
+    const share = (levelMarks[level] / total) * 100;
+    if (Math.abs(share - LEVEL_TARGETS[level]) > LEVEL_TOLERANCE) return { ok: false, reason: `${level} at ${share}%` };
+  }
+  return { ok: true };
+}
+
+export type ClientPart = Pick<MockPart, "label" | "text" | "marks" | "answerUnit" | "options">;
+export type ClientQuestion = Pick<MockQuestion, "number" | "stem" | "type"> & { parts: ClientPart[] };
+export type ClientPaper = { questions: ClientQuestion[] };
+
+/** What the browser may see before marking: no answers, mark schemes or units. */
+export function paperForClient(paper: MockPaper): ClientPaper {
+  return {
+    questions: paper.questions.map((q) => ({
+      number: q.number,
+      stem: q.stem,
+      type: q.type,
+      parts: q.parts.map((p) => ({ label: p.label, text: p.text, marks: p.marks, answerUnit: p.answerUnit, options: p.options })),
+    })),
+  };
+}
+
+export const MockAnswerSchema = z.object({
+  answer: z.string().max(MOCK_MAX_ANSWER_CHARS),
+  working: z.string().max(MOCK_MAX_ANSWER_CHARS),
+  option: z.number().int().min(0).max(3).nullable(),
+});
+export type MockAnswer = z.infer<typeof MockAnswerSchema>;
+export const MockAnswersSchema = z.record(z.string(), MockAnswerSchema);
+
+export type PartMark = {
+  key: string;
+  awarded: number;
+  marks: number;
+  comment: string;
+  readable: boolean;
+  transcription: string;
+  page: number | null;
+};
+
+export type MockResult = { parts: PartMark[]; total: number; grade: number; weakUnits: { unitId: string; lost: number }[] };
+
+export const MockResultSchema = z.object({
+  parts: z.array(
+    z.object({
+      key: z.string(),
+      awarded: z.number(),
+      marks: z.number(),
+      comment: z.string(),
+      readable: z.boolean(),
+      transcription: z.string(),
+      page: z.number().nullable(),
+    }),
+  ),
+  total: z.number(),
+  grade: z.number(),
+  weakUnits: z.array(z.object({ unitId: z.string(), lost: z.number() })),
+});
+
+/** Marks multiple-choice parts in code: 1 for the correct option, 0 otherwise. */
+export function markMcq(paper: MockPaper, answers: Record<string, MockAnswer>): Map<string, Omit<PartMark, "marks">> {
+  const out = new Map<string, Omit<PartMark, "marks">>();
+  for (const q of paper.questions) {
+    for (const p of q.parts) {
+      if (!isMcq(p)) continue;
+      const key = partKey(q, p);
+      const option = answers[key]?.option ?? null;
+      out.set(key, {
+        key,
+        awarded: option === p.correctOption ? p.marks : 0,
+        comment: "",
+        readable: true,
+        transcription: option === null ? "" : (p.options[option] ?? ""),
+        page: null,
+      });
+    }
+  }
+  return out;
+}
+
+/** Builds the result from per-part marks. Marks are clamped and the total recomputed here, never trusted. */
+export function combineResult(paper: MockPaper, marks: Map<string, Omit<PartMark, "marks">>): MockResult {
+  const parts: PartMark[] = [];
+  const lost = new Map<string, number>();
+  for (const q of paper.questions) {
+    for (const p of q.parts) {
+      const key = partKey(q, p);
+      const m = marks.get(key);
+      const raw = Number.isFinite(m?.awarded) ? (m!.awarded as number) : 0;
+      const awarded = Math.max(0, Math.min(p.marks, Math.round(raw)));
+      parts.push({
+        key,
+        awarded,
+        marks: p.marks,
+        comment: m?.comment ?? "",
+        readable: m?.readable ?? true,
+        transcription: m?.transcription ?? "",
+        page: m?.page ?? null,
+      });
+      if (awarded < p.marks) lost.set(q.unitId, (lost.get(q.unitId) ?? 0) + p.marks - awarded);
+    }
+  }
+  const total = parts.reduce((n, p) => n + p.awarded, 0);
+  const weakUnits = [...lost.entries()]
+    .map(([unitId, l]) => ({ unitId, lost: l }))
+    .sort((a, b) => b.lost - a.lost);
+  return { parts, total, grade: gradeFor(total), weakUnits };
+}
+
+/** Applies a re-mark: only parts that were unreadable before take the new marks. */
+export function mergeRemark(
+  previous: MockResult,
+  paper: MockPaper,
+  remarked: Map<string, Omit<PartMark, "marks">>,
+): MockResult {
+  const marks = new Map<string, Omit<PartMark, "marks">>();
+  for (const p of previous.parts) {
+    const next = !p.readable ? remarked.get(p.key) : undefined;
+    marks.set(p.key, next ?? p);
+  }
+  return combineResult(paper, marks);
+}
+
+/** NCE numerical grade for a mark out of 100. */
+export function gradeFor(total: number): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
+  if (total >= 85) return 1;
+  if (total >= 75) return 2;
+  if (total >= 65) return 3;
+  if (total >= 55) return 4;
+  if (total >= 45) return 5;
+  if (total >= 35) return 6;
+  return 7;
+}
+
+/** Lowest mark for each grade 1–6, for the results screen. */
+export const GRADE_FLOORS = [85, 75, 65, 55, 45, 35] as const;
+
+export function answerWindowOpen(deadline: Date, now: Date): boolean {
+  return now.getTime() <= deadline.getTime() + MOCK_GRACE_MS;
+}
+
+/** Failed paper writing doesn't count against the daily limit. */
+export function countsTowardLimit(status: MockStatus): boolean {
+  return status !== "failed";
+}
