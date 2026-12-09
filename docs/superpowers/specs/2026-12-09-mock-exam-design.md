@@ -1,6 +1,6 @@
 # Mock exam mode (NCE Mathematics, Grade 9): design
 
-Status: written 2026-12-09 from the product owner's decisions; waiting for approval. No code written yet.
+Status: approved by the product owner on 2026-12-09. Testers use the live site, so `MOCK_EXAMS_ENABLED` will be turned on in Vercel production after the live checks in §8 (push and db push still need the owner's OK).
 
 ## 1. Intent
 
