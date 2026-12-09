@@ -10,6 +10,7 @@ import {
   MockQuestionSchema,
   paperForClient,
   partKey,
+  partProblem,
   validatePaper,
   type MockPaper,
   type MockQuestion,
@@ -133,6 +134,10 @@ function sectionProblem(section: MockSection, questions: MockQuestion[]): string
   const [min, max] = section.questions;
   if (questions.length < min || questions.length > max) return `${questions.length} questions`;
   const parts = questions.flatMap((q) => q.parts);
+  for (const p of parts) {
+    const problem = partProblem(p);
+    if (problem) return `part ${p.label || "?"}: ${problem}`;
+  }
   const marks = parts.reduce((n, p) => n + p.marks, 0);
   if (marks !== section.marks) return `${marks} marks`;
   if (questions.some((q) => q.level !== section.level)) return "wrong level";

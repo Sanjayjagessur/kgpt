@@ -86,6 +86,23 @@ function isMcq(p: MockPart) {
   return p.options.length > 0;
 }
 
+/** Checks one part's marks, mark scheme and options; null when the part is usable. */
+export function partProblem(p: MockPart): string | null {
+  if (!Number.isInteger(p.marks) || p.marks < 1) return "marks";
+  if (p.markScheme.length === 0 || p.markScheme.some((m) => !Number.isInteger(m.marks) || m.marks < 1)) {
+    return "mark scheme";
+  }
+  if (p.markScheme.reduce((n, m) => n + m.marks, 0) !== p.marks) return "scheme total";
+  if (isMcq(p)) {
+    if (p.options.length !== 4) return "options";
+    if (!Number.isInteger(p.correctOption) || p.correctOption < 0 || p.correctOption > 3) return "correct option";
+    if (p.marks !== 1) return "mcq marks";
+  } else if (p.correctOption !== -1) {
+    return "correct option without options";
+  }
+  return null;
+}
+
 /** Checks a generated paper against the NCE format. */
 export function validatePaper(
   paper: MockPaper,
@@ -109,22 +126,9 @@ export function validatePaper(
       const key = partKey(q, p);
       if (keys.has(key)) return { ok: false, reason: `part ${key} repeated` };
       keys.add(key);
-      if (!Number.isInteger(p.marks) || p.marks < 1) return { ok: false, reason: `part ${key}: marks` };
-      if (p.markScheme.length === 0 || p.markScheme.some((m) => !Number.isInteger(m.marks) || m.marks < 1)) {
-        return { ok: false, reason: `part ${key}: mark scheme` };
-      }
-      if (p.markScheme.reduce((n, m) => n + m.marks, 0) !== p.marks)
-        return { ok: false, reason: `part ${key}: scheme total` };
-      if (isMcq(p)) {
-        mcqParts++;
-        if (p.options.length !== 4) return { ok: false, reason: `part ${key}: options` };
-        if (!Number.isInteger(p.correctOption) || p.correctOption < 0 || p.correctOption > 3) {
-          return { ok: false, reason: `part ${key}: correct option` };
-        }
-        if (p.marks !== 1) return { ok: false, reason: `part ${key}: mcq marks` };
-      } else if (p.correctOption !== -1) {
-        return { ok: false, reason: `part ${key}: correct option without options` };
-      }
+      const problem = partProblem(p);
+      if (problem) return { ok: false, reason: `part ${key}: ${problem}` };
+      if (isMcq(p)) mcqParts++;
       total += p.marks;
       levelMarks[q.level] += p.marks;
     }

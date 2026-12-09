@@ -14,6 +14,7 @@ import {
   MOCK_GRACE_MS,
   paperForClient,
   partKey,
+  partProblem,
   validatePaper,
   type MockAnswer,
   type MockPaper,
@@ -225,4 +226,27 @@ test("validateUploads: at most 30 files, only in this attempt's folder", () => {
   expect(validateUploads([{ ...file(user, 1), path: `${user}/0000-chat.jpg` }], user, attempt)).toEqual({ ok: false });
   expect(validateUploads([{ ...file(user, 1), type: "text/html" }], user, attempt)).toEqual({ ok: false });
   expect(validateUploads([], user, attempt)).toEqual({ ok: false });
+});
+
+test.describe("partProblem (used on each section before the paper is joined)", () => {
+  const part = () => structuredClone(fixturePaper().questions[12].parts[0]);
+  test("accepts a fixture part", () => {
+    expect(partProblem(part())).toBeNull();
+  });
+  test("rejects a part worth 0 marks", () => {
+    const p = part();
+    p.marks = 0;
+    p.markScheme = [];
+    expect(partProblem(p)).toBe("marks");
+  });
+  test("rejects a fractional mark", () => {
+    const p = part();
+    p.marks = 1.5;
+    expect(partProblem(p)).toBe("marks");
+  });
+  test("rejects a mark scheme that doesn't add up", () => {
+    const p = part();
+    p.markScheme = [{ ...p.markScheme[0], marks: p.marks + 1 }];
+    expect(partProblem(p)).toBe("scheme total");
+  });
 });
