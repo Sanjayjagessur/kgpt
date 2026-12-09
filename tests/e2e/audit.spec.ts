@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { onboard, signIn } from "./helpers/flows";
+import { fixturePaper, seedMockAttempt } from "./helpers/mock-paper";
 import { adminClient, createTestStudent, deleteTestStudent, passStartingCheck } from "./helpers/supabase";
 
 // Grade 10 Mathematics, Unit 1 / Lesson 1 (content cached; no AI calls).
@@ -8,7 +9,9 @@ const UNIT = "7899c924-4998-5184-bbda-1a63f3c18c3b";
 const LESSON = "be0da5e5-db62-57bc-b7a5-dc927f299571";
 
 async function axe(page: Page, label: string) {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(results.violations.map((v) => `${label}: ${v.id} (${v.nodes[0]?.target})`)).toEqual([]);
 }
 
@@ -17,7 +20,9 @@ async function checkStructure(page: Page, label: string) {
   await expect(page.locator("h1"), `${label}: one h1`).toHaveCount(1);
   expect(await page.title(), `${label}: title`).not.toBe("");
   await expect(page.locator("main"), `${label}: main landmark`).toHaveCount(1);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow, `${label}: horizontal overflow`).toBeLessThanOrEqual(0);
 }
 
@@ -81,6 +86,65 @@ test.describe("signed-in pages", () => {
         await checkStructure(page, `${path} ${scheme}`);
         await axe(page, `${path} ${scheme}`);
       }
+    }
+  });
+
+  test("mock exam pages pass axe in light and dark", async ({ page }, testInfo) => {
+    test.skip(process.env.MOCK_EXAMS_ENABLED !== "true", "MOCK_EXAMS_ENABLED is off");
+    student = await createTestStudent(`audit-mock-${testInfo.project.name}`);
+    await signIn(page, student!);
+    await onboard(page, ["Mathematics"], 9);
+    const admin = adminClient()!;
+    const paper = fixturePaper();
+    const now = Date.now();
+    const parts = paper.questions.flatMap((q) =>
+      q.parts.map((p) => ({
+        key: `${q.number}${p.label}`,
+        awarded: p.marks,
+        marks: p.marks,
+        comment: "Well done.",
+        readable: true,
+        transcription: "",
+        page: null,
+      })),
+    );
+    // Seeded oldest first; only the newest open attempt counts as "open".
+    const marked = await seedMockAttempt(
+      admin,
+      student!.id,
+      { status: "marked", total: 100, grade: 1, result: { parts, total: 100, grade: 1, weakUnits: [] } },
+      paper,
+    );
+    const writing = await seedMockAttempt(admin, student!.id, { status: "writing", paper_id: null });
+    const exam = await seedMockAttempt(admin, student!.id, {
+      status: "in_progress",
+      started_at: new Date(now).toISOString(),
+      deadline_at: new Date(now + 120 * 60_000).toISOString(),
+    });
+    const paperMode = await seedMockAttempt(admin, student!.id, { mode: "paper", status: "ready" });
+
+    const base = "/revision/mathematics/mock";
+    const paths = [
+      base,
+      `${base}/${writing.attemptId}`,
+      `${base}/${exam.attemptId}`,
+      `${base}/${marked.attemptId}`,
+      `${base}/${paperMode.attemptId}`,
+      `${base}/${paperMode.attemptId}/print`,
+    ];
+    try {
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const path of paths) {
+          await page.goto(path);
+          await checkStructure(page, `${path} ${scheme}`);
+          await axe(page, `${path} ${scheme}`);
+        }
+      }
+    } finally {
+      const ids = [marked, writing, exam, paperMode].map((a) => a.paperId);
+      await admin.from("mock_attempts").delete().eq("user_id", student!.id);
+      await admin.from("mock_papers").delete().in("id", ids);
     }
   });
 

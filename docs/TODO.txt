@@ -20,6 +20,19 @@ YOU (only you can do these)
 [ ] Optional: get an embeddings API key (e.g. VOYAGE_API_KEY) to turn on meaning-based search.
 
 =====================================================================
+MOCK EXAMS (branch feat/mock-exam, added 9 December 2026)
+=====================================================================
+[ ] Live checks with Claude: write 5 papers (time and tokens per paper), compare one with the
+    NCE 2025 paper, and mark 3 handwritten scripts from your photos (one messy page).
+    To mark your scripts: start a paper-mode mock, print it, answer it by hand, photograph the
+    pages, then tell Claude the attempt so it can build the test folder (paper.json, key.json, photos).
+[ ] Native Kreol Morisien review of the new "mock" text in messages/mfe.json.
+[ ] After the live checks: set MOCK_EXAMS_ENABLED=true in Vercel (Production) for testers.
+[ ] Costing report: add the per-mock cost (paper writing + answer check + marking).
+    Measured so far: one paper ~29k output tokens to write + ~4k to check, about 2.5 minutes;
+    on-screen marking only sends written answers (blank and multiple-choice parts are marked in code).
+
+=====================================================================
 PHASE B: SAFETY AND PRIVACY (recommended next)
 =====================================================================
 [ ] Parental consent gate for students under 16 (DPA s.30): the parent confirms by email link;
