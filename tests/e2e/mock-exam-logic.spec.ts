@@ -8,6 +8,8 @@ import {
   effectiveStatus,
   MOCK_WRITING_STALE_MS,
   MOCK_MARKING_STALE_MS,
+  MOCK_MAX_UPLOADS,
+  validateUploads,
   mergeRemark,
   MOCK_GRACE_MS,
   paperForClient,
@@ -205,4 +207,22 @@ test("effectiveStatus: marking that outlives the function limit goes back", () =
   expect(effectiveStatus("marking", created, at(MOCK_MARKING_STALE_MS + 1), { markingStartedAt: since, hasResult: false })).toBe("submitted");
   expect(effectiveStatus("marking", created, at(MOCK_MARKING_STALE_MS + 1), { markingStartedAt: since, hasResult: true })).toBe("marked");
   expect(effectiveStatus("marking", created, at(60 * 60_000), { markingStartedAt: null, hasResult: false })).toBe("submitted");
+});
+
+test("validateUploads: at most 30 files, only in this attempt's folder", () => {
+  const user = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const attempt = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const file = (owner: string, n: number) => ({
+    path: `${owner}/mock/${attempt}/0000000${n % 10}-0000-4000-8000-00000000000${n % 10}.jpg`,
+    name: `page ${n}.jpg`,
+    type: "image/jpeg" as const,
+  });
+  const ok = Array.from({ length: MOCK_MAX_UPLOADS }, (_, i) => file(user, i));
+  expect(validateUploads(ok, user, attempt)).toEqual({ ok: true, uploads: ok });
+  expect(validateUploads([...ok, file(user, 31)], user, attempt)).toEqual({ ok: false });
+  expect(validateUploads([file(other, 1)], user, attempt)).toEqual({ ok: false });
+  expect(validateUploads([{ ...file(user, 1), path: `${user}/0000-chat.jpg` }], user, attempt)).toEqual({ ok: false });
+  expect(validateUploads([{ ...file(user, 1), type: "text/html" }], user, attempt)).toEqual({ ok: false });
+  expect(validateUploads([], user, attempt)).toEqual({ ok: false });
 });

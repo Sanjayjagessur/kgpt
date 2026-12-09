@@ -398,3 +398,57 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Mock exam paper: printed on A4, black on white, without the app around it. */
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm 15mm 18mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  body header,
+  body nav,
+  body a[href="#main"],
+  [data-sonner-toaster],
+  .mock-no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .mock-print {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+    --foreground: #000;
+    --muted-foreground: #000;
+    --card: #fff;
+  }
+  .mock-print * {
+    color: #000 !important;
+    border-color: #000 !important;
+  }
+  .mock-cover {
+    break-after: page;
+  }
+  .mock-question,
+  .mock-part {
+    break-inside: avoid;
+  }
+  .mock-print-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    margin: 0;
+    font-size: 9pt;
+  }
+}

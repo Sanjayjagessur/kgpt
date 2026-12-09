@@ -7,9 +7,12 @@ import { Breadcrumbs } from "@/components/learning/breadcrumbs";
 import { BeginExam } from "@/components/mock/begin-exam";
 import { ExamSheet } from "@/components/mock/exam-sheet";
 import { MarkProgress } from "@/components/mock/mark-progress";
+import { OptionalTimer } from "@/components/mock/optional-timer";
 import { MockResults } from "@/components/mock/results";
+import { UploadPages } from "@/components/mock/upload-pages";
 import { WritingWait } from "@/components/mock/writing-wait";
 import { ButtonLink } from "@/components/ui/button-link";
+import { Printer } from "lucide-react";
 import { subjectStyle } from "@/config/subjects";
 import { MOCK_SUBJECT, MockAnswersSchema, MockResultSchema, paperForClient } from "@/lib/mock-exam";
 import { localized } from "@/lib/supabase/database.types";
@@ -68,13 +71,20 @@ export default async function MockAttemptPage(props: PageProps<"/revision/[subje
       body = <Panel title={t("abandonedTitle")}>{back}</Panel>;
       break;
     case "ready":
-      body = (
-        <Panel title={t("readyTitle")} text={t("readyBody")}>
-          <BeginExam attemptId={attempt.id} />
-        </Panel>
-      );
+      body =
+        attempt.mode === "paper" ? (
+          <PaperPanel attemptId={attempt.id} userId={student.id} printHref={`${basePath}/${attempt.id}/print`} />
+        ) : (
+          <Panel title={t("readyTitle")} text={t("readyBody")}>
+            <BeginExam attemptId={attempt.id} />
+          </Panel>
+        );
       break;
     case "in_progress": {
+      if (attempt.mode === "paper") {
+        body = <PaperPanel attemptId={attempt.id} userId={student.id} printHref={`${basePath}/${attempt.id}/print`} />;
+        break;
+      }
       const paper = attempt.paper_id ? await getPaper(attempt.paper_id) : null;
       if (!paper || !attempt.deadline_at) notFound();
       const answers = MockAnswersSchema.safeParse(attempt.answers);
@@ -132,6 +142,20 @@ export default async function MockAttemptPage(props: PageProps<"/revision/[subje
           )}
         />
       );
+      if (attempt.mode === "paper" && !attempt.remark_used && result.data.parts.some((p) => !p.readable)) {
+        body = (
+          <>
+            {body}
+            <section aria-labelledby="remark-title" className="bg-card mt-8 rounded-2xl p-6 shadow-sm sm:p-8">
+              <h2 id="remark-title" className="text-xl font-bold">
+                {t("remarkTitle")}
+              </h2>
+              <p className="text-muted-foreground mt-1 max-w-prose">{t("remarkBody")}</p>
+              <UploadPages attemptId={attempt.id} userId={student.id} remark />
+            </section>
+          </>
+        );
+      }
       break;
     }
   }
@@ -178,4 +202,23 @@ async function unitTitles(ids: string[], locale: string): Promise<Record<string,
   if (!ids.length) return {};
   const { data } = await createAdminClient().from("units").select("id, title").in("id", ids);
   return Object.fromEntries((data ?? []).map((u) => [u.id, localized(u.title, locale)]));
+}
+
+/** Paper mode before hand-in: print the paper, an optional timer, then upload the pages. */
+async function PaperPanel({ attemptId, userId, printHref }: { attemptId: string; userId: string; printHref: string }) {
+  const t = await getTranslations("mock");
+  return (
+    <section className="bg-card rounded-2xl p-6 shadow-sm sm:p-8">
+      <h1 className="text-2xl font-extrabold tracking-[-0.025em] sm:text-3xl">{t("paperReadyTitle")}</h1>
+      <p className="text-muted-foreground mt-2 max-w-prose">{t("paperReadyBody")}</p>
+      <ButtonLink href={printHref} className="mt-5">
+        <Printer aria-hidden="true" />
+        {t("printLink")}
+      </ButtonLink>
+      <OptionalTimer attemptId={attemptId} />
+      <h2 className="mt-8 text-xl font-bold">{t("uploadTitle")}</h2>
+      <p className="text-muted-foreground mt-1 text-sm">{t("uploadBody")}</p>
+      <UploadPages attemptId={attemptId} userId={userId} />
+    </section>
+  );
 }

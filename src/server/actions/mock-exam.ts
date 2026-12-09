@@ -7,6 +7,7 @@ import {
   MOCK_DURATION_MS,
   MockAnswersSchema,
   partKey,
+  validateUploads,
   type MockAnswer,
   type MockStatus,
 } from "@/lib/mock-exam";
@@ -31,7 +32,7 @@ async function ownAttempt(attemptId: string): Promise<{ studentId: string; attem
 async function transition(
   attempt: AttemptRow,
   from: readonly MockStatus[],
-  values: Partial<Pick<AttemptRow, "status" | "started_at" | "deadline_at" | "submitted_at" | "answers">>,
+  values: Partial<Pick<AttemptRow, "status" | "started_at" | "deadline_at" | "submitted_at" | "answers" | "uploads">>,
 ) {
   const { data, error } = await createAdminClient()
     .from("mock_attempts")
@@ -115,4 +116,22 @@ export async function submitAttempt(attemptId: string): Promise<{ ok: boolean }>
   const { attempt } = own;
   const from: MockStatus[] = attempt.mode === "paper" ? ["ready", "in_progress"] : ["in_progress"];
   return { ok: await transition(attempt, from, { status: "submitted", submitted_at: new Date().toISOString() }) };
+}
+
+/**
+ * Stores the pages of a paper script, in order. Allowed before handing in, and
+ * once after marking for the re-mark of unreadable answers.
+ */
+export async function saveUploads(
+  attemptId: string,
+  uploads: unknown,
+): Promise<{ ok: boolean; error?: "invalid" | "not_found" }> {
+  const own = await ownAttempt(attemptId);
+  if (!own) return { ok: false, error: "not_found" };
+  const { attempt } = own;
+  const checked = validateUploads(uploads, own.studentId, attempt.id);
+  if (!checked.ok || attempt.mode !== "paper") return { ok: false, error: "invalid" };
+  const from: MockStatus[] = attempt.remark_used ? ["ready", "in_progress"] : ["ready", "in_progress", "marked"];
+  const saved = await transition(attempt, from, { uploads: checked.uploads });
+  return saved ? { ok: true } : { ok: false, error: "invalid" };
 }

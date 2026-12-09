@@ -156,7 +156,7 @@ export function MockResults({
                         <span
                           className={cn(
                             "shrink-0 rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums",
-                            full ? "bg-success/15 text-foreground ring-1 ring-success/50" : "bg-sunken",
+                            full ? "bg-success/15 text-foreground ring-success/50 ring-1" : "bg-sunken",
                           )}
                         >
                           {t("awarded", { awarded: mark?.awarded ?? 0, marks: p.marks })}

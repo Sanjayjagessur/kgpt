@@ -1,8 +1,14 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { AttachmentSchema } from "@/lib/chat";
-import { combineResult, MockAnswersSchema, MockResultSchema, type MockResult } from "@/lib/mock-exam";
+import {
+  combineResult,
+  mergeRemark,
+  MockAnswersSchema,
+  MockResultSchema,
+  MockUploadSchema,
+  type MockResult,
+} from "@/lib/mock-exam";
 import { createClient } from "@/lib/supabase/server";
 import { markMock } from "@/server/ai/mock-marking";
 import { isBlockingInput, logModeration, moderate } from "@/server/ai/moderation";
@@ -20,7 +26,7 @@ export const maxDuration = 300;
  * Marks a handed-in script. Safe to call again: a marked script returns its
  * stored result, and a script already being marked returns 202.
  */
-export async function POST(_req: Request, ctx: RouteContext<"/api/mock-exams/[attemptId]/mark">) {
+export async function POST(req: Request, ctx: RouteContext<"/api/mock-exams/[attemptId]/mark">) {
   const { attemptId } = await ctx.params;
   const student = await getStudent();
   if (!student) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -31,11 +37,24 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/mock-exams/[at
   if (!found) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const [attempt] = await settleStaleWrites([found], new Date());
 
-  if (attempt.status === "marked") {
-    return NextResponse.json({ status: "marked", total: attempt.total, grade: attempt.grade });
-  }
+  const body = z.object({ remark: z.boolean().optional() }).safeParse(await req.json().catch(() => ({})));
+  const remark = body.success && body.data.remark === true;
+  const previous = MockResultSchema.safeParse(attempt.result);
+  // A re-mark looks again, once, at the parts that couldn't be read, using newly uploaded pages.
+  const unreadable = previous.success ? previous.data.parts.filter((p) => !p.readable).map((p) => p.key) : [];
+
   if (attempt.status === "marking") return NextResponse.json({ status: "marking" }, { status: 202 });
-  if (attempt.status !== "submitted") return NextResponse.json({ error: "not_submitted" }, { status: 409 });
+  if (remark) {
+    if (attempt.status !== "marked" || attempt.mode !== "paper" || !previous.success) {
+      return NextResponse.json({ error: "not_marked" }, { status: 409 });
+    }
+    if (attempt.remark_used) return NextResponse.json({ error: "remark_used" }, { status: 409 });
+    if (!unreadable.length) return NextResponse.json({ error: "nothing_to_remark" }, { status: 409 });
+  } else if (attempt.status === "marked") {
+    return NextResponse.json({ status: "marked", total: attempt.total, grade: attempt.grade });
+  } else if (attempt.status !== "submitted") {
+    return NextResponse.json({ error: "not_submitted" }, { status: 409 });
+  }
 
   if (!(await hasAiAccess())) return NextResponse.json(PLAN_REQUIRED, { status: 402 });
   if (!(await consumeAiQuota())) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
@@ -46,7 +65,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/mock-exams/[at
     .from("mock_attempts")
     .update({ status: "marking", marking_started_at: new Date().toISOString() })
     .eq("id", attempt.id)
-    .eq("status", "submitted")
+    .eq("status", remark ? "marked" : "submitted")
     .select("id");
   if (!claimed?.length) return NextResponse.json({ status: "marking" }, { status: 202 });
 
@@ -59,7 +78,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/mock-exams/[at
 
     let images: Anthropic.ContentBlockParam[] = [];
     if (attempt.mode === "paper") {
-      const uploads = z.array(AttachmentSchema).safeParse(attempt.uploads);
+      const uploads = z.array(MockUploadSchema).safeParse(attempt.uploads);
       images = await loadAttachmentBlocks(await createClient(), student.id, uploads.success ? uploads.data : []);
       const check = await moderate(
         "",
@@ -73,13 +92,26 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/mock-exams/[at
     }
 
     const answers = MockAnswersSchema.safeParse(attempt.answers);
-    const marks = await markMock({ paper, mode: attempt.mode, answers: answers.success ? answers.data : {}, images });
-    const result: MockResult = combineResult(paper, marks);
+    const marks = await markMock({
+      paper,
+      mode: attempt.mode,
+      answers: answers.success ? answers.data : {},
+      images,
+      onlyKeys: remark ? unreadable : undefined,
+    });
+    const result: MockResult =
+      remark && previous.success ? mergeRemark(previous.data, paper, marks) : combineResult(paper, marks);
     MockResultSchema.parse(result);
 
     const { error } = await admin
       .from("mock_attempts")
-      .update({ status: "marked", result, total: result.total, grade: result.grade })
+      .update({
+        status: "marked",
+        result,
+        total: result.total,
+        grade: result.grade,
+        ...(remark ? { remark_used: true } : {}),
+      })
       .eq("id", attempt.id)
       .eq("status", "marking");
     if (error) throw new Error(error.message);

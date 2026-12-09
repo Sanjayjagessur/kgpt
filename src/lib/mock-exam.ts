@@ -315,3 +315,26 @@ export function effectiveStatus(
   }
   return status;
 }
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/** A page of a paper script, stored at attachments/<user>/mock/<attempt>/<uuid>.<ext>. */
+export const MockUploadSchema = z.object({
+  path: z.string().regex(new RegExp(`^${UUID}/mock/${UUID}/${UUID}\.(png|jpg|webp|gif|pdf)$`)),
+  name: z.string().trim().min(1).max(200),
+  type: z.enum(["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]),
+});
+export type MockUpload = z.infer<typeof MockUploadSchema>;
+
+/** Between 1 and MOCK_MAX_UPLOADS pages, every one in this student's folder for this attempt. */
+export function validateUploads(
+  uploads: unknown,
+  userId: string,
+  attemptId: string,
+): { ok: true; uploads: MockUpload[] } | { ok: false } {
+  const parsed = z.array(MockUploadSchema).min(1).max(MOCK_MAX_UPLOADS).safeParse(uploads);
+  if (!parsed.success) return { ok: false };
+  const folder = `${userId}/mock/${attemptId}/`;
+  if (!parsed.data.every((u) => u.path.startsWith(folder))) return { ok: false };
+  return { ok: true, uploads: parsed.data };
+}

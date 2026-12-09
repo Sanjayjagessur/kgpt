@@ -41,6 +41,7 @@ import { AttachmentPreview, ChatMessage, type FollowUp } from "./chat-message";
 import { useChatHistory } from "./chat-history";
 import { ChatSidebar } from "./chat-sidebar";
 import { EquationInput } from "./equation-input";
+import { shrinkImage } from "@/lib/images";
 
 type Pending = {
   key: string;
@@ -51,7 +52,8 @@ type Pending = {
   attachment?: Attachment;
 };
 
-type Problem = "rate_limited" | "plan_required" | "failed" | "attachment_type" | "attachment_size" | "upload_failed" | null;
+type Problem =
+  "rate_limited" | "plan_required" | "failed" | "attachment_type" | "attachment_size" | "upload_failed" | null;
 
 type Props = {
   userId: string;
@@ -104,7 +106,9 @@ export function ChatView(props: Props) {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const scrollToEnd = (smooth = false) =>
-    requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
+    requestAnimationFrame(() =>
+      window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? "smooth" : "auto" }),
+    );
   const nearBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
 
   const send = useCallback(
@@ -258,7 +262,8 @@ export function ChatView(props: Props) {
         setProblem("attachment_type");
         continue;
       }
-      const file = original.type.startsWith("image/") && original.type !== "image/gif" ? await shrinkImage(original) : original;
+      const file =
+        original.type.startsWith("image/") && original.type !== "image/gif" ? await shrinkImage(original) : original;
       if (file.size > MAX_ATTACHMENT_BYTES) {
         setProblem("attachment_size");
         continue;
@@ -326,12 +331,18 @@ export function ChatView(props: Props) {
           {t("history")}
         </Button>
         {!empty && (
-          <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-extrabold tracking-[-0.02em] sm:text-xl">
+          <h1 className="font-heading min-w-0 flex-1 truncate text-lg font-extrabold tracking-[-0.02em] sm:text-xl">
             {shownTitle}
           </h1>
         )}
         {!empty && (
-          <Button variant="ghost" size="icon" className="ml-auto md:hidden" onClick={history.startNew} aria-label={t("newChat")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto md:hidden"
+            onClick={history.startNew}
+            aria-label={t("newChat")}
+          >
             <MessageSquarePlus aria-hidden="true" />
           </Button>
         )}
@@ -350,22 +361,22 @@ export function ChatView(props: Props) {
             <h1 id="chat-welcome" className="text-3xl font-extrabold tracking-[-0.025em] sm:text-4xl">
               {t("welcomeTitle")}
             </h1>
-            <ReefLine className="mt-3 text-primary" />
-            <p className="mt-4 max-w-[52ch] text-muted-foreground">{t("welcomeBody")}</p>
+            <ReefLine className="text-primary mt-3" />
+            <p className="text-muted-foreground mt-4 max-w-[52ch]">{t("welcomeBody")}</p>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {SUGGESTIONS.map((s) => (
                 <li key={s.mode}>
                   <button
                     type="button"
                     onClick={() => applySuggestion(s.mode, t(`suggestions.${s.mode}.prompt`))}
-                    className="flex h-full w-full items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-[box-shadow,transform] duration-150 ease-out-soft hover:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.99]"
+                    className="bg-card ease-out-soft focus-visible:ring-ring/50 flex h-full w-full items-start gap-3 rounded-xl border p-4 text-left shadow-xs transition-[box-shadow,transform] duration-150 hover:shadow-sm focus-visible:ring-3 focus-visible:outline-none active:scale-[0.99]"
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+                    <span className="bg-secondary text-secondary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
                       <s.icon className="size-4" aria-hidden="true" />
                     </span>
                     <span>
                       <span className="block font-semibold">{t(`suggestions.${s.mode}.title`)}</span>
-                      <span className="block text-sm text-muted-foreground">{t(`suggestions.${s.mode}.body`)}</span>
+                      <span className="text-muted-foreground block text-sm">{t(`suggestions.${s.mode}.body`)}</span>
                     </span>
                   </button>
                 </li>
@@ -392,10 +403,13 @@ export function ChatView(props: Props) {
       </div>
 
       {/* Composer, pinned above the phone tab bar */}
-      <div className="sticky bottom-0 z-30 -mx-4 bg-background px-4 pt-2 pb-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] sm:-mx-6 sm:px-6 md:pb-6">
+      <div className="bg-background sticky bottom-0 z-30 -mx-4 px-4 pt-2 pb-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] sm:-mx-6 sm:px-6 md:pb-6">
         <div className="mx-auto max-w-3xl">
           {problem && (
-            <p role="alert" className="mb-2 flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p
+              role="alert"
+              className="bg-destructive/10 text-destructive mb-2 flex items-start gap-2 rounded-lg px-3 py-2 text-sm"
+            >
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span className="flex-1">
                 {t(`problems.${problem}`)}
@@ -418,7 +432,7 @@ export function ChatView(props: Props) {
               e.preventDefault();
               void send();
             }}
-            className="rounded-xl border bg-card shadow-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
+            className="bg-card focus-within:border-ring focus-within:ring-ring/30 rounded-xl border shadow-sm focus-within:ring-3"
           >
             {pending.length > 0 && (
               <ul className="flex flex-wrap gap-2 px-3 pt-3" aria-label={t("attachments")}>
@@ -426,12 +440,12 @@ export function ChatView(props: Props) {
                   <li key={p.key} className="relative">
                     <AttachmentPreview name={p.name} type={p.type} url={p.previewUrl} />
                     {p.status === "uploading" && (
-                      <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/70">
+                      <span className="bg-background/70 absolute inset-0 flex items-center justify-center rounded-xl">
                         <Loader2 className="size-5 animate-spin" aria-label={t("uploading")} />
                       </span>
                     )}
                     {p.status === "error" && (
-                      <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-destructive/15 text-xs font-semibold text-destructive">
+                      <span className="bg-destructive/15 text-destructive absolute inset-0 flex items-center justify-center rounded-xl text-xs font-semibold">
                         {t("uploadError")}
                       </span>
                     )}
@@ -439,7 +453,7 @@ export function ChatView(props: Props) {
                       type="button"
                       onClick={() => removePending(p.key)}
                       aria-label={t("removeAttachment", { name: p.name })}
-                      className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border bg-card shadow-xs"
+                      className="bg-card absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border shadow-xs"
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </button>
@@ -464,7 +478,7 @@ export function ChatView(props: Props) {
               maxLength={MAX_MESSAGE_CHARS}
               rows={1}
               placeholder={t(`placeholder.${mode}`)}
-              className="field-sizing-content block max-h-48 min-h-12 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base outline-none placeholder:text-muted-foreground"
+              className="placeholder:text-muted-foreground block field-sizing-content max-h-48 min-h-12 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base outline-none"
             />
             <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
               <input
@@ -503,7 +517,7 @@ export function ChatView(props: Props) {
                     <SelectItem key={m} value={m} className="py-2">
                       <span className="flex flex-col">
                         <span className="font-semibold">{t(`modes.${m}.label`)}</span>
-                        <span className="text-xs whitespace-normal text-muted-foreground">{t(`modes.${m}.hint`)}</span>
+                        <span className="text-muted-foreground text-xs whitespace-normal">{t(`modes.${m}.hint`)}</span>
                       </span>
                     </SelectItem>
                   ))}
@@ -518,7 +532,10 @@ export function ChatView(props: Props) {
                   <Select
                     value={subject ?? ANY_SUBJECT}
                     onValueChange={(v) => setSubject(!v || v === ANY_SUBJECT ? null : (v as SubjectId))}
-                    items={{ [ANY_SUBJECT]: t("anySubject"), ...Object.fromEntries(props.subjects.map((s) => [s, ts(s)])) }}
+                    items={{
+                      [ANY_SUBJECT]: t("anySubject"),
+                      ...Object.fromEntries(props.subjects.map((s) => [s, ts(s)])),
+                    }}
                   >
                     <SelectTrigger id={subjectId} size="sm" className="max-w-44 border-transparent">
                       <SelectValue />
@@ -537,7 +554,13 @@ export function ChatView(props: Props) {
 
               <div className="ml-auto">
                 {streaming ? (
-                  <Button type="button" variant="secondary" size="icon" onClick={() => abortRef.current?.abort()} aria-label={t("stop")}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    onClick={() => abortRef.current?.abort()}
+                    aria-label={t("stop")}
+                  >
                     <Square className="size-3.5 fill-current" aria-hidden="true" />
                   </Button>
                 ) : (
@@ -548,7 +571,7 @@ export function ChatView(props: Props) {
               </div>
             </div>
           </form>
-          <p className="mt-2 hidden text-center text-2xs text-muted-foreground sm:block">{t("disclaimer")}</p>
+          <p className="text-2xs text-muted-foreground mt-2 hidden text-center sm:block">{t("disclaimer")}</p>
         </div>
       </div>
     </div>
@@ -561,22 +584,3 @@ const SUGGESTIONS = [
   { mode: "homework", icon: BookOpenText },
   { mode: "writing", icon: PenLine },
 ] as const satisfies { mode: ChatMode; icon: unknown }[];
-
-/** Photos from phones are often several MB: resize so they upload fast and fit the AI's image limit. */
-async function shrinkImage(file: File): Promise<File> {
-  const MAX_SIDE = 2000;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.size < 1_500_000) return file;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    if (!blob) return file;
-    return new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" });
-  } catch {
-    return file;
-  }
-}

@@ -320,3 +320,112 @@ test.describe("marking and results", () => {
     expect(data!.total).toBe(result.parts.reduce((n, p) => n + p.awarded, 0));
   });
 });
+
+test.describe("on paper", () => {
+  test.skip(!switchedOn, "MOCK_EXAMS_ENABLED is off");
+
+  test("print layout shows every question and its marks", async ({ page }) => {
+    const s = await grade9(page, "print");
+    const { attemptId } = await seedMockAttempt(adminClient()!, s.id, { mode: "paper", status: "ready" });
+    await page.goto(`/revision/mathematics/mock/${attemptId}/print`);
+    await expect(page.getByText("TIME: 2 HOURS")).toBeVisible();
+    await expect(page.getByText("Calculators must NOT be used.")).toBeVisible();
+    const paper = page.getByTestId("print-paper");
+    for (const n of [1, 10, 11, 25, 30]) await expect(paper.getByTestId(`question-${n}`)).toBeVisible();
+    const text = await paper.innerText();
+    const marks = [...text.matchAll(/\[(\d+)\]/g)].reduce((n, m) => n + Number(m[1]), 0);
+    expect(marks).toBe(100);
+    await expect(page.getByText("myKPT mock · not an official MES paper")).toBeAttached();
+    await axe(page, "print");
+
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
+    await expect(page.getByText("myKPT mock · not an official MES paper")).toBeVisible();
+  });
+
+  test("paper mode shows print link, upload and the optional timer", async ({ page }) => {
+    const s = await grade9(page, "paperhome");
+    const { attemptId } = await seedMockAttempt(adminClient()!, s.id, { mode: "paper", status: "ready" });
+    await page.goto(`/revision/mathematics/mock/${attemptId}`);
+    await expect(page.getByRole("link", { name: "Open the printable paper" })).toBeVisible();
+    await page.getByRole("button", { name: "Start a 2-hour timer" }).click();
+    await expect(page.getByTestId("paper-timer")).toHaveText(/^1:59:|^2:00:/);
+    await page.reload();
+    await expect(page.getByTestId("paper-timer")).toHaveText(/^1:5\d:|^2:00:/);
+    await page.setInputFiles('input[type="file"]', {
+      name: "page1.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await expect(page.getByText("Page 1", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hand in for marking" })).toBeEnabled();
+    await axe(page, "paper mode");
+  });
+
+  test("the route refuses a second re-mark", async ({ page, isMobile }) => {
+    test.skip(isMobile, "API checks run once");
+    const s = await grade9(page, "remark");
+    const admin = adminClient()!;
+    const paper = fixturePaper();
+    const parts = paper.questions.flatMap((q) =>
+      q.parts.map((p) => ({
+        key: `${q.number}${p.label}`,
+        awarded: 0,
+        marks: p.marks,
+        comment: "",
+        readable: q.number !== 12,
+        transcription: "",
+        page: 1,
+      })),
+    );
+    const result = { parts, total: 0, grade: 7, weakUnits: [] };
+    const used = await seedMockAttempt(admin, s.id, { mode: "paper", status: "marked", result, total: 0, grade: 7, remark_used: true }, paper);
+    const res = await page.request.post(`/api/mock-exams/${used.attemptId}/mark`, { data: { remark: true } });
+    expect(res.status()).toBe(409);
+    expect(await res.json()).toEqual({ error: "remark_used" });
+
+    const readable = { ...result, parts: parts.map((p) => ({ ...p, readable: true })) };
+    const clean = await seedMockAttempt(admin, s.id, { mode: "paper", status: "marked", result: readable, total: 0, grade: 7 }, paper);
+    const res2 = await page.request.post(`/api/mock-exams/${clean.attemptId}/mark`, { data: { remark: true } });
+    expect(res2.status()).toBe(409);
+    expect(await res2.json()).toEqual({ error: "nothing_to_remark" });
+  });
+
+  test("marks a handwritten script (real AI)", async ({ page, isMobile }) => {
+    test.skip(isMobile || !process.env.MOCK_TEST_SCRIPT_DIR, "needs MOCK_TEST_SCRIPT_DIR with the owner's photos");
+    test.setTimeout(330_000);
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const dir = process.env.MOCK_TEST_SCRIPT_DIR!;
+    const s = await grade9(page, "hand");
+    const admin = adminClient()!;
+    // The folder holds paper.json (the paper the student answered), key.json ({ "11": true, ... } = right on the script)
+    // and the page photos, sorted by file name.
+    const paper = MockPaperSchema.parse(JSON.parse(fs.readFileSync(path.join(dir, "paper.json"), "utf8")));
+    const key = JSON.parse(fs.readFileSync(path.join(dir, "key.json"), "utf8")) as Record<string, boolean>;
+    const { attemptId } = await seedMockAttempt(admin, s.id, { mode: "paper", status: "ready" }, paper);
+    const files = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).sort();
+    const uploads = [];
+    for (const f of files) {
+      const ext = f.toLowerCase().endsWith(".png") ? "png" : f.toLowerCase().endsWith(".webp") ? "webp" : "jpg";
+      const type = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+      const p = `${s.id}/mock/${attemptId}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await admin.storage.from("attachments").upload(p, fs.readFileSync(path.join(dir, f)), { contentType: type });
+      expect(error).toBeNull();
+      uploads.push({ path: p, name: f, type });
+    }
+    await admin.from("mock_attempts").update({ uploads, status: "submitted", submitted_at: new Date().toISOString() }).eq("id", attemptId);
+    const res = await page.request.post(`/api/mock-exams/${attemptId}/mark`, { timeout: 310_000 });
+    expect(res.status()).toBe(200);
+    const { data } = await admin.from("mock_attempts").select("status, result").eq("id", attemptId).single();
+    expect(data!.status).toBe("marked");
+    const result = MockResultSchema.parse(data!.result);
+    const wrong = result.parts.filter((p) => p.readable && key[p.key] === true && p.awarded < p.marks).map((p) => p.key);
+    expect(wrong).toEqual([]);
+    await admin.storage.from("attachments").remove(uploads.map((u) => u.path));
+  });
+});
