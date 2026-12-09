@@ -61,7 +61,11 @@ export async function POST(req: Request) {
   after(async () => {
     try {
       const { paperId } = await writeMockPaper();
-      await admin.from("mock_attempts").update({ paper_id: paperId, status: "ready" }).eq("id", attempt.id).eq("status", "writing");
+      await admin
+        .from("mock_attempts")
+        .update({ paper_id: paperId, status: "ready" })
+        .eq("id", attempt.id)
+        .eq("status", "writing");
     } catch (err) {
       console.error("mock paper writing failed", attempt.id, (err as Error).message);
       await admin.from("mock_attempts").update({ status: "failed" }).eq("id", attempt.id).eq("status", "writing");

@@ -22,7 +22,8 @@ export const LEVEL_TOLERANCE = 10;
 /** Longest typed answer or working, in characters. */
 export const MOCK_MAX_ANSWER_CHARS = 2000;
 
-export type MockStatus = "writing" | "ready" | "in_progress" | "submitted" | "marking" | "marked" | "failed" | "abandoned";
+export type MockStatus =
+  "writing" | "ready" | "in_progress" | "submitted" | "marking" | "marked" | "failed" | "abandoned";
 export type MockMode = "screen" | "paper";
 export const MOCK_STATUSES: readonly MockStatus[] = [
   "writing",
@@ -40,7 +41,9 @@ export const MarkPointSchema = z.object({
   marks: z.number().int().describe("Marks for this point (1 or more)"),
   kind: z
     .enum(["method", "accuracy", "answer"])
-    .describe("method: credit for correct working even if the answer is wrong; accuracy: a correct intermediate value; answer: the final answer"),
+    .describe(
+      "method: credit for correct working even if the answer is wrong; accuracy: a correct intermediate value; answer: the final answer",
+    ),
 });
 export type MarkPoint = z.infer<typeof MarkPointSchema>;
 
@@ -84,9 +87,13 @@ function isMcq(p: MockPart) {
 }
 
 /** Checks a generated paper against the NCE format. */
-export function validatePaper(paper: MockPaper, unitIds: ReadonlySet<string>): { ok: true } | { ok: false; reason: string } {
+export function validatePaper(
+  paper: MockPaper,
+  unitIds: ReadonlySet<string>,
+): { ok: true } | { ok: false; reason: string } {
   const qs = paper.questions;
-  if (qs.length < MOCK_MIN_QUESTIONS || qs.length > MOCK_MAX_QUESTIONS) return { ok: false, reason: `${qs.length} questions` };
+  if (qs.length < MOCK_MIN_QUESTIONS || qs.length > MOCK_MAX_QUESTIONS)
+    return { ok: false, reason: `${qs.length} questions` };
 
   const numbers = new Set<number>();
   const keys = new Set<string>();
@@ -106,7 +113,8 @@ export function validatePaper(paper: MockPaper, unitIds: ReadonlySet<string>): {
       if (p.markScheme.length === 0 || p.markScheme.some((m) => !Number.isInteger(m.marks) || m.marks < 1)) {
         return { ok: false, reason: `part ${key}: mark scheme` };
       }
-      if (p.markScheme.reduce((n, m) => n + m.marks, 0) !== p.marks) return { ok: false, reason: `part ${key}: scheme total` };
+      if (p.markScheme.reduce((n, m) => n + m.marks, 0) !== p.marks)
+        return { ok: false, reason: `part ${key}: scheme total` };
       if (isMcq(p)) {
         mcqParts++;
         if (p.options.length !== 4) return { ok: false, reason: `part ${key}: options` };
@@ -141,7 +149,13 @@ export function paperForClient(paper: MockPaper): ClientPaper {
       number: q.number,
       stem: q.stem,
       type: q.type,
-      parts: q.parts.map((p) => ({ label: p.label, text: p.text, marks: p.marks, answerUnit: p.answerUnit, options: p.options })),
+      parts: q.parts.map((p) => ({
+        label: p.label,
+        text: p.text,
+        marks: p.marks,
+        answerUnit: p.answerUnit,
+        options: p.options,
+      })),
     })),
   };
 }
@@ -164,7 +178,12 @@ export type PartMark = {
   page: number | null;
 };
 
-export type MockResult = { parts: PartMark[]; total: number; grade: number; weakUnits: { unitId: string; lost: number }[] };
+export type MockResult = {
+  parts: PartMark[];
+  total: number;
+  grade: number;
+  weakUnits: { unitId: string; lost: number }[];
+};
 
 export const MockResultSchema = z.object({
   parts: z.array(
@@ -227,9 +246,7 @@ export function combineResult(paper: MockPaper, marks: Map<string, Omit<PartMark
     }
   }
   const total = parts.reduce((n, p) => n + p.awarded, 0);
-  const weakUnits = [...lost.entries()]
-    .map(([unitId, l]) => ({ unitId, lost: l }))
-    .sort((a, b) => b.lost - a.lost);
+  const weakUnits = [...lost.entries()].map(([unitId, l]) => ({ unitId, lost: l })).sort((a, b) => b.lost - a.lost);
   return { parts, total, grade: gradeFor(total), weakUnits };
 }
 
@@ -277,8 +294,24 @@ export function countsTowardLimit(status: MockStatus): boolean {
  */
 export const MOCK_WRITING_STALE_MS = 6 * 60_000;
 
-/** The status to act on, treating an abandoned background write as failed. */
-export function effectiveStatus(status: MockStatus, createdAt: Date, now: Date): MockStatus {
+/** Marking runs inside one request (300 s limit); past this it was stopped and can run again. */
+export const MOCK_MARKING_STALE_MS = 6 * 60_000;
+
+/**
+ * The status to act on. A background write that was stopped counts as failed;
+ * marking that was stopped goes back to "submitted" (or "marked" for a re-mark,
+ * whose earlier result stands).
+ */
+export function effectiveStatus(
+  status: MockStatus,
+  createdAt: Date,
+  now: Date,
+  marking?: { markingStartedAt: Date | null; hasResult: boolean },
+): MockStatus {
   if (status === "writing" && now.getTime() - createdAt.getTime() > MOCK_WRITING_STALE_MS) return "failed";
+  if (status === "marking" && marking) {
+    const since = marking.markingStartedAt?.getTime() ?? 0;
+    if (now.getTime() - since > MOCK_MARKING_STALE_MS) return marking.hasResult ? "marked" : "submitted";
+  }
   return status;
 }

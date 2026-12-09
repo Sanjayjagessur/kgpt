@@ -1,18 +1,22 @@
 import { Loader2 } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { Breadcrumbs } from "@/components/learning/breadcrumbs";
 import { BeginExam } from "@/components/mock/begin-exam";
 import { ExamSheet } from "@/components/mock/exam-sheet";
+import { MarkProgress } from "@/components/mock/mark-progress";
+import { MockResults } from "@/components/mock/results";
 import { WritingWait } from "@/components/mock/writing-wait";
 import { ButtonLink } from "@/components/ui/button-link";
 import { subjectStyle } from "@/config/subjects";
-import { MOCK_SUBJECT, MockAnswersSchema, paperForClient } from "@/lib/mock-exam";
+import { MOCK_SUBJECT, MockAnswersSchema, MockResultSchema, paperForClient } from "@/lib/mock-exam";
+import { localized } from "@/lib/supabase/database.types";
 import { canUseMocks } from "@/server/mock-exam/enabled";
 import { getAttempt, getPaper, settleExpired, settleStaleWrites } from "@/server/mock-exam/attempts";
 import { requireStudent } from "@/server/session";
+import { createAdminClient } from "@/server/supabase-admin";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("mock");
@@ -31,7 +35,12 @@ export default async function MockAttemptPage(props: PageProps<"/revision/[subje
   const [settled] = await settleStaleWrites([found], now);
   const attempt = await settleExpired(settled, now);
 
-  const [t, ts, tn] = await Promise.all([getTranslations("mock"), getTranslations("subjects"), getTranslations("nav")]);
+  const [t, ts, tn, locale] = await Promise.all([
+    getTranslations("mock"),
+    getTranslations("subjects"),
+    getTranslations("nav"),
+    getLocale(),
+  ]);
   const basePath = `/revision/${subject}/mock`;
   const back = (
     <ButtonLink href={basePath} variant="outline" className="mt-5">
@@ -94,19 +103,37 @@ export default async function MockAttemptPage(props: PageProps<"/revision/[subje
           text={timeUp ? t("timeUpBody") : t("markingBody")}
           busy
         >
-          <WritingWait />
+          <MarkProgress attemptId={attempt.id} />
         </Panel>
       );
       break;
     }
     case "marking":
-    case "marked":
       body = (
         <Panel title={t("markingTitle")} text={t("markingBody")} busy>
           <WritingWait />
         </Panel>
       );
       break;
+    case "marked": {
+      const paper = attempt.paper_id ? await getPaper(attempt.paper_id) : null;
+      const result = MockResultSchema.safeParse(attempt.result);
+      if (!paper || !result.success) notFound();
+      const answers = MockAnswersSchema.safeParse(attempt.answers);
+      body = (
+        <MockResults
+          paper={paper}
+          result={result.data}
+          answers={answers.success ? answers.data : {}}
+          mode={attempt.mode}
+          units={await unitTitles(
+            result.data.weakUnits.map((w) => w.unitId),
+            locale,
+          )}
+        />
+      );
+      break;
+    }
   }
 
   return (
@@ -144,4 +171,11 @@ function Panel({
       {children}
     </section>
   );
+}
+
+/** Unit titles in the student's language, for the "what to revise" links. */
+async function unitTitles(ids: string[], locale: string): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const { data } = await createAdminClient().from("units").select("id, title").in("id", ids);
+  return Object.fromEntries((data ?? []).map((u) => [u.id, localized(u.title, locale)]));
 }

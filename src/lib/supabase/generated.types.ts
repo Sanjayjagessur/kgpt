@@ -527,6 +527,7 @@ export type Database = {
           deadline_at: string | null
           grade: number | null
           id: string
+          marking_started_at: string | null
           mode: string
           paper_id: string | null
           remark_used: boolean
@@ -545,6 +546,7 @@ export type Database = {
           deadline_at?: string | null
           grade?: number | null
           id?: string
+          marking_started_at?: string | null
           mode: string
           paper_id?: string | null
           remark_used?: boolean
@@ -562,6 +564,7 @@ export type Database = {
           deadline_at?: string | null
           grade?: number | null
           id?: string
+          marking_started_at?: string | null
           mode?: string
           paper_id?: string | null
           remark_used?: boolean

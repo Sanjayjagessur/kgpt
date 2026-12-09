@@ -73,26 +73,29 @@ export async function startsToday(studentId: string, now: Date): Promise<number>
   }).length;
 }
 
+/** The attempt's status with stopped background work (writing, marking) taken into account. */
+export function currentStatus(row: AttemptRow, now: Date): MockStatus {
+  return effectiveStatus(row.status, new Date(row.created_at), now, {
+    markingStartedAt: row.marking_started_at ? new Date(row.marking_started_at) : null,
+    hasResult: row.result !== null,
+  });
+}
+
 /**
- * Records background writes that were killed (see effectiveStatus) as failed.
- * Only rows still "writing" are touched, so a write that just finished wins.
+ * Records stopped background work: a paper write as failed, marking as
+ * "submitted" (or "marked" for a re-mark). Only rows still in the old status
+ * are touched, so work that has just finished wins.
  */
 export async function settleStaleWrites(rows: AttemptRow[], now: Date): Promise<AttemptRow[]> {
-  const stale = rows.filter(
-    (r) => r.status === "writing" && effectiveStatus(r.status, new Date(r.created_at), now) === "failed",
+  const admin = createAdminClient();
+  return Promise.all(
+    rows.map(async (r) => {
+      const status = currentStatus(r, now);
+      if (status === r.status) return r;
+      await admin.from("mock_attempts").update({ status }).eq("id", r.id).eq("status", r.status);
+      return { ...r, status };
+    }),
   );
-  if (stale.length) {
-    await createAdminClient()
-      .from("mock_attempts")
-      .update({ status: "failed" })
-      .in(
-        "id",
-        stale.map((r) => r.id),
-      )
-      .eq("status", "writing");
-  }
-  const staleIds = new Set(stale.map((r) => r.id));
-  return rows.map((r) => (staleIds.has(r.id) ? { ...r, status: "failed" as const } : r));
 }
 
 /** The student's newest unfinished attempt, if any. */

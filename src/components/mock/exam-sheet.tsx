@@ -104,8 +104,7 @@ export function ExamSheet({
         router.refresh();
         return;
       }
-      // Marking runs in the background; the page shows its progress.
-      void fetch(`/api/mock-exams/${attemptId}/mark`, { method: "POST" }).catch(() => {});
+      // The handed-in page starts marking and shows its progress.
       router.refresh();
     });
   }

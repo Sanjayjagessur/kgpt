@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { validatePaper, MockPaperSchema } from "../../src/lib/mock-exam";
+import { validatePaper, MockPaperSchema, MockResultSchema } from "../../src/lib/mock-exam";
 import { onboard, signIn } from "./helpers/flows";
-import { mathsUnitIds, seedMockAttempt } from "./helpers/mock-paper";
+import { FIXTURE_UNITS, fixturePaper, mathsUnitIds, seedMockAttempt } from "./helpers/mock-paper";
 import { adminClient, createTestStudent, deleteTestStudent } from "./helpers/supabase";
 
 test.skip(!adminClient(), "Supabase keys are not configured");
@@ -177,5 +177,146 @@ test.describe("sitting a mock on screen", () => {
     const { data } = await admin.from("mock_attempts").select("status, submitted_at").eq("id", attemptId).single();
     expect(data!.status).toBe("submitted");
     expect(new Date(data!.submitted_at!).getTime()).toBe(deadline.getTime());
+  });
+});
+
+test.describe("marking and results", () => {
+  test.skip(!switchedOn, "MOCK_EXAMS_ENABLED is off");
+
+  function resultFor(paper: ReturnType<typeof fixturePaper>, total: number, weakUnit: string) {
+    // Every MCQ right plus `total - 10` marks spread over the longer parts.
+    let left = total - 10;
+    const parts = paper.questions.flatMap((q) =>
+      q.parts.map((p) => {
+        const key = `${q.number}${p.label}`;
+        const awarded = p.options.length ? 1 : Math.min(p.marks, Math.max(0, left));
+        if (!p.options.length) left -= awarded;
+        return { key, awarded, marks: p.marks, comment: `Comment on ${key}`, readable: true, transcription: "", page: null };
+      }),
+    );
+    return { parts, total, grade: 4, weakUnits: [{ unitId: weakUnit, lost: 100 - total }] };
+  }
+
+  test("results page shows total, grade and weak units", async ({ page }) => {
+    const s = await grade9(page, "results");
+    const admin = adminClient()!;
+    const [unit] = await mathsUnitIds(admin);
+    const paper = fixturePaper();
+    const { attemptId } = await seedMockAttempt(
+      admin,
+      s.id,
+      { status: "marked", total: 63, grade: 4, result: resultFor(paper, 63, unit), submitted_at: new Date().toISOString() },
+      paper,
+    );
+    const { data: u } = await admin.from("units").select("title").eq("id", unit).single();
+    const title = (u!.title as Record<string, string>).en;
+
+    await page.goto(`/revision/mathematics/mock/${attemptId}`);
+    await expect(page.getByTestId("mock-total")).toHaveText("63");
+    await expect(page.getByText("Grade 4", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: title }).first()).toBeVisible();
+    await expect(page.getByText("Comment on 11")).toBeVisible();
+    // Model answers only on request.
+    await expect(page.getByText("Fixture model answer: 42")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show model answers" }).click();
+    await expect(page.getByText("Fixture model answer: 42").first()).toBeVisible();
+    await axe(page, "results");
+  });
+
+  test("marking is idempotent", async ({ page, isMobile }) => {
+    test.skip(isMobile, "API checks run once");
+    const s = await grade9(page, "idem");
+    const admin = adminClient()!;
+    const paper = fixturePaper();
+    const submittedAt = "2026-12-01T08:00:00.000Z";
+    const { attemptId } = await seedMockAttempt(
+      admin,
+      s.id,
+      { status: "marked", total: 63, grade: 4, result: resultFor(paper, 63, FIXTURE_UNITS[0]), submitted_at: submittedAt },
+      paper,
+    );
+    const res = await page.request.post(`/api/mock-exams/${attemptId}/mark`);
+    expect(res.status()).toBe(200);
+    expect((await res.json()).total).toBe(63);
+    const { data } = await admin.from("mock_attempts").select("submitted_at, status").eq("id", attemptId).single();
+    expect(new Date(data!.submitted_at!).toISOString()).toBe(submittedAt);
+    expect(data!.status).toBe("marked");
+  });
+
+  test("concurrent mark returns marking", async ({ page, isMobile }) => {
+    test.skip(isMobile, "API checks run once");
+    const s = await grade9(page, "conc");
+    const now = new Date().toISOString();
+    const { attemptId } = await seedMockAttempt(adminClient()!, s.id, {
+      status: "marking",
+      submitted_at: now,
+      marking_started_at: now,
+    });
+    const res = await page.request.post(`/api/mock-exams/${attemptId}/mark`);
+    expect(res.status()).toBe(202);
+    expect(await res.json()).toEqual({ status: "marking" });
+  });
+
+  test("marking that was stopped runs again", async ({ page, isMobile }) => {
+    test.skip(isMobile, "API checks run once");
+    const s = await grade9(page, "stalemark");
+    const admin = adminClient()!;
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60_000).toISOString();
+    // Blank script: marked in code, no AI call.
+    const { attemptId } = await seedMockAttempt(admin, s.id, {
+      status: "marking",
+      submitted_at: tenMinutesAgo,
+      marking_started_at: tenMinutesAgo,
+    });
+    const res = await page.request.post(`/api/mock-exams/${attemptId}/mark`);
+    expect(res.status()).toBe(200);
+    const { data } = await admin.from("mock_attempts").select("status, total").eq("id", attemptId).single();
+    expect(data).toEqual({ status: "marked", total: 0 });
+  });
+
+  test("marks an on-screen script (real AI)", async ({ page, isMobile }) => {
+    test.skip(isMobile, "calls the AI once");
+    test.setTimeout(330_000);
+    const s = await grade9(page, "mark");
+    const admin = adminClient()!;
+    const paper = fixturePaper();
+    const q11 = paper.questions[10];
+    q11.stem = "Solve the equation $3x + 5 = 20$.";
+    q11.parts[0].text = "Find $x$.";
+    q11.parts[0].markScheme = [
+      { point: "Subtracts 5 from both sides: $3x = 15$", marks: 2, kind: "method" },
+      { point: "Divides both sides by 3", marks: 1, kind: "method" },
+      { point: "$x = 5$", marks: 1, kind: "answer" },
+    ];
+    const q12 = paper.questions[11];
+    q12.stem = "Expand and simplify $2(x + 3) + 4(x - 1)$.";
+    q12.parts[0].text = "Give your answer in its simplest form.";
+    q12.parts[0].markScheme = [
+      { point: "Expands both brackets correctly: $2x + 6 + 4x - 4$", marks: 3, kind: "method" },
+      { point: "$6x + 2$", marks: 1, kind: "answer" },
+    ];
+    const answers: Record<string, { answer: string; working: string; option: number | null }> = {};
+    for (const q of paper.questions.slice(0, 10)) answers[String(q.number)] = { answer: "", working: "", option: q.parts[0].correctOption };
+    answers["11"] = { answer: "x = 5", working: "3x = 20 - 5 = 15\nx = 15 / 3", option: null };
+    answers["12"] = { answer: "6x + 10", working: "2x + 6 + 4x - 4", option: null };
+    const { attemptId } = await seedMockAttempt(
+      admin,
+      s.id,
+      { status: "submitted", answers, started_at: new Date(Date.now() - 3600_000).toISOString(), submitted_at: new Date().toISOString() },
+      paper,
+    );
+
+    const res = await page.request.post(`/api/mock-exams/${attemptId}/mark`, { timeout: 310_000 });
+    expect(res.status()).toBe(200);
+    const { data } = await admin.from("mock_attempts").select("status, total, result").eq("id", attemptId).single();
+    expect(data!.status).toBe("marked");
+    const result = MockResultSchema.parse(data!.result);
+    const byKey = new Map(result.parts.map((p) => [p.key, p]));
+    expect(result.parts.slice(0, 10).reduce((n, p) => n + p.awarded, 0)).toBe(10);
+    expect(byKey.get("11")!.awarded).toBe(4);
+    expect(byKey.get("12")!.awarded).toBeGreaterThan(0);
+    expect(byKey.get("12")!.awarded).toBeLessThan(4);
+    expect(byKey.get("13")!.awarded).toBe(0);
+    expect(data!.total).toBe(result.parts.reduce((n, p) => n + p.awarded, 0));
   });
 });

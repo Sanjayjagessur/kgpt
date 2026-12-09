@@ -7,6 +7,7 @@ import {
   markMcq,
   effectiveStatus,
   MOCK_WRITING_STALE_MS,
+  MOCK_MARKING_STALE_MS,
   mergeRemark,
   MOCK_GRACE_MS,
   paperForClient,
@@ -193,4 +194,15 @@ test("effectiveStatus: writing that outlives the function limit counts as failed
   expect(effectiveStatus("writing", created, at(MOCK_WRITING_STALE_MS + 1))).toBe("failed");
   expect(effectiveStatus("ready", created, at(60 * 60_000))).toBe("ready");
   expect(effectiveStatus("marked", created, at(60 * 60_000))).toBe("marked");
+});
+
+test("effectiveStatus: marking that outlives the function limit goes back", () => {
+  const created = new Date("2026-12-10T10:00:00Z");
+  const since = new Date("2026-12-10T12:00:00Z");
+  const at = (ms: number) => new Date(since.getTime() + ms);
+  // First marking goes back to "submitted"; a re-mark goes back to "marked" (the old result stands).
+  expect(effectiveStatus("marking", created, at(MOCK_MARKING_STALE_MS), { markingStartedAt: since, hasResult: false })).toBe("marking");
+  expect(effectiveStatus("marking", created, at(MOCK_MARKING_STALE_MS + 1), { markingStartedAt: since, hasResult: false })).toBe("submitted");
+  expect(effectiveStatus("marking", created, at(MOCK_MARKING_STALE_MS + 1), { markingStartedAt: since, hasResult: true })).toBe("marked");
+  expect(effectiveStatus("marking", created, at(60 * 60_000), { markingStartedAt: null, hasResult: false })).toBe("submitted");
 });
