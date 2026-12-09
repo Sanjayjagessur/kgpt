@@ -1,6 +1,13 @@
 import "server-only";
 
-import { countsTowardLimit, MockPaperSchema, type MockMode, type MockPaper, type MockStatus } from "@/lib/mock-exam";
+import {
+  countsTowardLimit,
+  effectiveStatus,
+  MockPaperSchema,
+  type MockMode,
+  type MockPaper,
+  type MockStatus,
+} from "@/lib/mock-exam";
 import { isoDay } from "@/lib/streak";
 import type { Row } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/server/supabase-admin";
@@ -59,27 +66,55 @@ export async function startsToday(studentId: string, now: Date): Promise<number>
     .gte("created_at", since);
   if (error) throw new Error(`mock attempts read failed: ${error.message}`);
   const today = isoDay(now);
-  return (data ?? []).filter((r) => countsTowardLimit(r.status as MockStatus) && isoDay(new Date(r.created_at)) === today)
-    .length;
+  return (data ?? []).filter((r) => {
+    const created = new Date(r.created_at);
+    return countsTowardLimit(effectiveStatus(r.status as MockStatus, created, now)) && isoDay(created) === today;
+  }).length;
+}
+
+/**
+ * Records background writes that were killed (see effectiveStatus) as failed.
+ * Only rows still "writing" are touched, so a write that just finished wins.
+ */
+export async function settleStaleWrites(rows: AttemptRow[], now: Date): Promise<AttemptRow[]> {
+  const stale = rows.filter(
+    (r) => r.status === "writing" && effectiveStatus(r.status, new Date(r.created_at), now) === "failed",
+  );
+  if (stale.length) {
+    await createAdminClient()
+      .from("mock_attempts")
+      .update({ status: "failed" })
+      .in(
+        "id",
+        stale.map((r) => r.id),
+      )
+      .eq("status", "writing");
+  }
+  const staleIds = new Set(stale.map((r) => r.id));
+  return rows.map((r) => (staleIds.has(r.id) ? { ...r, status: "failed" as const } : r));
 }
 
 /** The student's newest unfinished attempt, if any. */
-export async function openAttempt(studentId: string): Promise<AttemptRow | null> {
+export async function openAttempt(studentId: string, now: Date = new Date()): Promise<AttemptRow | null> {
   const { data, error } = await createAdminClient()
     .from("mock_attempts")
     .select("*")
     .eq("user_id", studentId)
     .in("status", [...OPEN_STATUSES])
     .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(5);
   if (error) throw new Error(`mock attempt read failed: ${error.message}`);
-  return (data as AttemptRow | null) ?? null;
+  const rows = await settleStaleWrites((data ?? []) as AttemptRow[], now);
+  return rows.find((r) => OPEN_STATUSES.includes(r.status)) ?? null;
 }
 
 /** A paper with its mark scheme. Server only: never send this to the browser. */
 export async function getPaper(paperId: string): Promise<MockPaper | null> {
-  const { data, error } = await createAdminClient().from("mock_papers").select("content").eq("id", paperId).maybeSingle();
+  const { data, error } = await createAdminClient()
+    .from("mock_papers")
+    .select("content")
+    .eq("id", paperId)
+    .maybeSingle();
   if (error) throw new Error(`mock paper read failed: ${error.message}`);
   const parsed = MockPaperSchema.safeParse(data?.content);
   return parsed.success ? parsed.data : null;

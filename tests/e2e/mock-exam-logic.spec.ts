@@ -5,6 +5,8 @@ import {
   countsTowardLimit,
   gradeFor,
   markMcq,
+  effectiveStatus,
+  MOCK_WRITING_STALE_MS,
   mergeRemark,
   MOCK_GRACE_MS,
   paperForClient,
@@ -181,4 +183,14 @@ test("answerWindowOpen", () => {
 test("countsTowardLimit", () => {
   const all: MockStatus[] = ["writing", "ready", "in_progress", "submitted", "marking", "marked", "failed", "abandoned"];
   for (const s of all) expect(countsTowardLimit(s), s).toBe(s !== "failed");
+});
+
+test("effectiveStatus: writing that outlives the function limit counts as failed", () => {
+  const created = new Date("2026-12-10T10:00:00Z");
+  const at = (ms: number) => new Date(created.getTime() + ms);
+  expect(MOCK_WRITING_STALE_MS).toBe(6 * 60_000);
+  expect(effectiveStatus("writing", created, at(MOCK_WRITING_STALE_MS))).toBe("writing");
+  expect(effectiveStatus("writing", created, at(MOCK_WRITING_STALE_MS + 1))).toBe("failed");
+  expect(effectiveStatus("ready", created, at(60 * 60_000))).toBe("ready");
+  expect(effectiveStatus("marked", created, at(60 * 60_000))).toBe("marked");
 });

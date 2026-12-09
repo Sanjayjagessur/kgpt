@@ -269,3 +269,16 @@ export function answerWindowOpen(deadline: Date, now: Date): boolean {
 export function countsTowardLimit(status: MockStatus): boolean {
   return status !== "failed";
 }
+
+/**
+ * A paper is written in the background within the route's 300 s limit. If the
+ * function is killed, its error handler never runs and the attempt would stay
+ * "writing" forever; after this long it counts as failed instead.
+ */
+export const MOCK_WRITING_STALE_MS = 6 * 60_000;
+
+/** The status to act on, treating an abandoned background write as failed. */
+export function effectiveStatus(status: MockStatus, createdAt: Date, now: Date): MockStatus {
+  if (status === "writing" && now.getTime() - createdAt.getTime() > MOCK_WRITING_STALE_MS) return "failed";
+  return status;
+}

@@ -62,3 +62,33 @@ export function fixturePaper(units: readonly string[] = FIXTURE_UNITS): MockPape
   }
   return { questions };
 }
+
+type Admin = NonNullable<ReturnType<typeof import("./supabase").adminClient>>;
+
+/** Inserts a fixture paper and an attempt for the student; returns the attempt id. */
+export async function seedMockAttempt(
+  admin: Admin,
+  userId: string,
+  attempt: Record<string, unknown> = {},
+  paper: MockPaper = fixturePaper(),
+): Promise<{ attemptId: string; paperId: string }> {
+  const { data: p, error: pe } = await admin
+    .from("mock_papers")
+    .insert({ subject_id: "mathematics", grade: 9, content: paper, model: "fixture" })
+    .select("id")
+    .single();
+  if (pe || !p) throw pe ?? new Error("paper insert failed");
+  const { data: a, error: ae } = await admin
+    .from("mock_attempts")
+    .insert({ user_id: userId, paper_id: p.id, mode: "screen", status: "ready", ...attempt })
+    .select("id")
+    .single();
+  if (ae || !a) throw ae ?? new Error("attempt insert failed");
+  return { attemptId: a.id, paperId: p.id };
+}
+
+/** Ids of the Grade 7–9 Mathematics units (the units a mock may test). */
+export async function mathsUnitIds(admin: Admin): Promise<Set<string>> {
+  const { data } = await admin.from("units").select("id").eq("subject_id", "mathematics").in("grade", [7, 8, 9]);
+  return new Set((data ?? []).map((u) => u.id as string));
+}
