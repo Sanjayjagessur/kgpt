@@ -9,7 +9,7 @@ import { ReefLine } from "@/components/common/reef-line";
 import { Breadcrumbs } from "@/components/learning/breadcrumbs";
 import { LessonChecks } from "@/components/learning/lesson-checks";
 import { LessonPreparing } from "@/components/learning/lesson-preparing";
-import { ListenButton } from "@/components/learning/listen-button";
+import { ListenButton } from "@/components/common/listen-button";
 import { BookmarkButton } from "@/components/notes/bookmark-button";
 import { WorkedExample } from "@/components/learning/worked-example";
 import { subjectStyle } from "@/config/subjects";

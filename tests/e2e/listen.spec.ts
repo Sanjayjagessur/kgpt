@@ -128,3 +128,46 @@ test("the button is hidden when the device has no voice for the lesson's languag
   await expect(page.getByRole("button", { name: "Bookmark" })).toBeEnabled();
   await expect(button(page, "Listen")).toHaveCount(0);
 });
+
+/** Seeds a chat with these tutor replies directly in the database (no AI call). */
+async function seedReplies(replies: string[]) {
+  const admin = adminClient()!;
+  const { data: chat } = await admin
+    .from("chats")
+    .insert({ user_id: student!.id, title: "Voices", subject_id: "mathematics" })
+    .select("id")
+    .single();
+  for (const content of replies) {
+    await admin.from("chat_messages").insert([
+      { chat_id: chat!.id, user_id: student!.id, role: "user", content: "Help me" },
+      { chat_id: chat!.id, user_id: student!.id, role: "assistant", content },
+    ]);
+  }
+  return `/chat/${chat!.id}`;
+}
+
+test("tutor replies: one voice at a time, none for Kreol", async ({ page }) => {
+  await fakeVoices(page, ["en-GB", "fr-FR"]);
+  await page.goto(
+    await seedReplies([
+      "The first answer is $x^2$.",
+      "Pou rezoud sa, ou bizin ajout bann nimero-la.",
+      "The second answer is here for you.",
+    ]),
+  );
+  const listen = button(page, "Listen");
+  await expect(listen).toHaveCount(2); // not on the Kreol reply
+
+  await listen.first().click();
+  expect(await spoken(page)).toEqual(["The first answer is x squared."]);
+
+  // The second reply takes over; the first goes back to Listen without an error.
+  await listen.click();
+  expect((await spoken(page))[1]).toBe("The second answer is here for you.");
+  await expect(button(page, "Pause")).toHaveCount(1);
+  await expect(listen).toHaveCount(1);
+  await expect(page.getByText("The voice stopped working")).toHaveCount(0);
+
+  await page.evaluate(() => window.fakeSpeech.end());
+  await expect(listen).toHaveCount(2);
+});

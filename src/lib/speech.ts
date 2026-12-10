@@ -1,3 +1,4 @@
+import { stripCalloutMarkers } from "./callouts";
 import type { LessonContent } from "./lesson-content";
 
 /** Languages that phones and computers have voices for. There is none for Kreol. */
@@ -222,10 +223,10 @@ export function speechText(markdown: string, locale: SpeechLocale): string {
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .split("\n")
     .map((line) => {
-      let l = line.trim();
+      let l = line.trim().replace(/^(>\s*)+/, "");
       if (/^\|?[\s:|-]+\|?$/.test(l)) return ""; // table rule or horizontal line
       if (l.startsWith("|")) l = l.split("|").map((x) => x.trim()).filter(Boolean).join(", ");
-      l = l.replace(/^(#{1,6}|[-+*>])\s+/, "");
+      l = l.replace(/^(#{1,6}|[-+*])\s+/, "");
       return tidy(l.replace(/[*`~|]+|_{1,}(?=\W|$)|(?<=\W|^)_+/g, ""));
     })
     .filter(Boolean)
@@ -272,6 +273,41 @@ export function lessonSpeech(
       ? [labels.keyTerms, ...content.keyTerms.map((k) => `${read(k.term)}: ${read(k.definition)}`)]
       : []),
   ].flatMap(speechChunks);
+}
+
+/** A tutor reply as pieces to read aloud, without the callout markers. */
+export function replySpeech(markdown: string, locale: SpeechLocale): string[] {
+  return speechChunks(speechText(stripCalloutMarkers(markdown), locale));
+}
+
+/** Common words that belong to one language only, to tell which one a reply is in. */
+const TELLTALE = {
+  en: "the and is are of that with you your for this what when which be can have it how means find in add get then we by as if not from here there both times",
+  fr: "le les des est une un et dans que qui pour sur avec tu vous cette ce ton égale donc du nous au aux puis ajoute fois pas en ne",
+  mfe: "bann enn pou dan ki ena kapav bizin mo finn eski ek nou zot kan lor kouma donn ou ar apre ziska pa azout fer li",
+} as const;
+
+/**
+ * The language to read a tutor reply in, or null for Kreol. The tutor can
+ * answer in any of the three, whatever the student's settings say.
+ */
+export function replyLocale(markdown: string, fallback: string): SpeechLocale | null {
+  const words =
+    markdown
+      .replace(/```[\s\S]*?```|\$\$[\s\S]*?\$\$|\$[^$\n]*\$/g, " ")
+      .toLowerCase()
+      .match(/\p{L}+/gu) ?? [];
+  let best = fallback;
+  let bestCount = 0;
+  for (const [locale, list] of Object.entries(TELLTALE)) {
+    const telltale = new Set(list.split(" "));
+    const count = words.filter((x) => telltale.has(x)).length;
+    if (count > bestCount) {
+      best = locale;
+      bestCount = count;
+    }
+  }
+  return isSpeechLocale(best) ? best : null;
 }
 
 type VoiceLike = { lang: string; localService: boolean };

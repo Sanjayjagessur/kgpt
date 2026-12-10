@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { lessonSpeech, pickVoice, speechChunks, speechText } from "../../src/lib/speech";
+import { lessonSpeech, pickVoice, replyLocale, replySpeech, speechChunks, speechText } from "../../src/lib/speech";
 
 // Pure logic: no browser or server needed, so run it once.
 test.beforeEach(({}, testInfo) => {
@@ -115,5 +115,37 @@ test.describe("pickVoice", () => {
   });
   test("never uses another language's voice", () => {
     expect(pickVoice([v("us", "en-US")], "fr")).toBeNull();
+  });
+});
+
+test.describe("replyLocale (which voice a tutor reply needs)", () => {
+  const cases: [string, "en" | "fr" | null][] = [
+    ["Find two numbers that multiply to 6 and add to 5.", "en"],
+    ["Pour résoudre cette équation, tu dois d'abord isoler l'inconnue.", "fr"],
+    ["L'énergie est égale à la force multipliée par la distance.", "fr"],
+    ["Pou rezoud sa lekasion-la, ou bizin trouv de nimero ki donn 6.", null],
+    ["Bonzour! Ki ou anvi aprann zordi? Mo kapav explik ou bann fraksion.", null],
+    ["Add 5 to 6 to get 11, then go back to step 2.", "en"],
+    ["Multiplie 3 par 4, puis ajoute 2 au résultat.", "fr"],
+    ["Miltipliye 3 par 4, apre azout 2 ar rezilta-la.", null],
+    ["The French word *pomme* means apple, and you use *une* with it.", "en"],
+  ];
+  for (const [text, expected] of cases) {
+    test(text.slice(0, 40), () => expect(replyLocale(text, "en")).toBe(expected));
+  }
+  test("a reply with no words to go by uses the app's language", () => {
+    expect(replyLocale("$x = 4$", "fr")).toBe("fr");
+    expect(replyLocale("$x = 4$", "mfe")).toBeNull();
+  });
+});
+
+test.describe("replySpeech", () => {
+  test("reads callouts without their markers", () => {
+    expect(replySpeech("So:\n\n> [!KEY]\n> $F = ma$ is the rule.\n>\n> - Learn it.\n\n> [!CHECK] What is the mass?", "en")).toEqual([
+      "So:",
+      "F equals ma is the rule.",
+      "Learn it.",
+      "What is the mass?",
+    ]);
   });
 });

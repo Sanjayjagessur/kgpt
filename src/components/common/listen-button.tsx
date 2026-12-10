@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { pickVoice, type SpeechLocale } from "@/lib/speech";
+import { cn } from "@/lib/utils";
 
 const supported = () => "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
@@ -17,11 +18,23 @@ function onVoicesChanged(notify: () => void) {
   return () => window.speechSynthesis.removeEventListener?.("voiceschanged", notify);
 }
 
+/** The button that is speaking now: the device has one voice, so starting one stops the other. */
+let active: { owner: object; stop: () => void } | null = null;
+
 /**
- * Reads a lesson aloud with the device's own voice (no AI, no cost).
- * Hidden when the device has no voice for the lesson's language.
+ * Reads a lesson or a tutor reply aloud with the device's own voice (no AI, no cost).
+ * Hidden when the device has no voice for the language.
  */
-export function ListenButton({ chunks, locale }: { chunks: string[]; locale: SpeechLocale }) {
+export function ListenButton({
+  chunks,
+  locale,
+  compact = false,
+}: {
+  chunks: string[];
+  locale: SpeechLocale;
+  /** Small and quiet, for the row of actions under a tutor reply. */
+  compact?: boolean;
+}) {
   const t = useTranslations("learn");
   const [state, setState] = useState<"idle" | "playing" | "paused">("idle");
   const canListen = useSyncExternalStore(
@@ -45,12 +58,15 @@ export function ListenButton({ chunks, locale }: { chunks: string[]; locale: Spe
   useEffect(
     () => () => {
       run.current++;
+      if (active?.owner === run) active = null;
       if (speaking.current) window.speechSynthesis.cancel();
     },
     [],
   );
 
   function play() {
+    if (active && active.owner !== run) active.stop();
+    active = { owner: run, stop };
     silence();
     const thisRun = run.current;
     const voice = pickVoice(window.speechSynthesis.getVoices(), locale);
@@ -68,9 +84,10 @@ export function ListenButton({ chunks, locale }: { chunks: string[]; locale: Spe
       u.onend = () => {
         if (run.current === thisRun) speak(i + 1);
       };
-      u.onerror = () => {
+      u.onerror = (e) => {
         if (run.current !== thisRun) return;
         stop();
+        if (e.error === "interrupted" || e.error === "canceled") return;
         toast.error(t("listenFailed"));
       };
       speaking.current = u;
@@ -102,13 +119,21 @@ export function ListenButton({ chunks, locale }: { chunks: string[]; locale: Spe
 
   return (
     <>
-      <Button ref={mainButton} variant="outline" onClick={state === "playing" ? pause : play}>
+      <Button
+        ref={mainButton}
+        variant={compact ? "ghost" : "outline"}
+        size={compact ? "sm" : "default"}
+        className={cn(compact && "text-muted-foreground")}
+        onClick={state === "playing" ? pause : play}
+      >
         <main.icon aria-hidden="true" />
         {main.label}
       </Button>
       {state !== "idle" && (
         <Button
           variant="ghost"
+          size={compact ? "sm" : "default"}
+          className={cn(compact && "text-muted-foreground")}
           onClick={() => {
             stop();
             mainButton.current?.focus();
