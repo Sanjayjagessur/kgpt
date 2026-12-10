@@ -262,6 +262,11 @@
     "description": "Plateforme d'apprentissage IA pour les élèves du secondaire à Maurice, selon le programme national."
   },
   "learn": {
+    "listen": "Écouter",
+    "listenPause": "Pause",
+    "listenResume": "Reprendre",
+    "listenStop": "Arrêter",
+    "listenFailed": "La voix s'est arrêtée. Réessaie d'écouter.",
     "continueTitle": "Reprends là où tu t'es arrêté",
     "continueCta": "Continuer",
     "startCta": "Commencer",

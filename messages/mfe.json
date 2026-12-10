@@ -262,6 +262,11 @@
     "description": "Platform aprantisaz IA pou bann elev segonder Moris, swiv kourikoulom nasional."
   },
   "learn": {
+    "listen": "Ekoute",
+    "listenPause": "Poz",
+    "listenResume": "Kontinie",
+    "listenStop": "Arete",
+    "listenFailed": "Lavwa-la finn arete. Esey ekoute ankor.",
     "continueTitle": "Kontinie kot ou ti arete",
     "continueCta": "Kontinie",
     "startCta": "Koumanse",

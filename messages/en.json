@@ -262,6 +262,11 @@
     "description": "AI learning platform for Mauritian secondary students, following the national curriculum."
   },
   "learn": {
+    "listen": "Listen",
+    "listenPause": "Pause",
+    "listenResume": "Resume",
+    "listenStop": "Stop",
+    "listenFailed": "The voice stopped working. Try Listen again.",
     "continueTitle": "Continue where you left off",
     "continueCta": "Continue",
     "startCta": "Start",
