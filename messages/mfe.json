@@ -55,7 +55,8 @@
     "searchChats": "Chat",
     "untitledNote": "Not san tit",
     "searching": "Pe rode…",
-    "help": "Gagn led"
+    "help": "Gagn led",
+    "classes": "Mo bann klas"
   },
   "languages": {
     "en": "English",
@@ -1035,6 +1036,29 @@
       "answerLine": "Answer",
       "footer": "myKPT mock · not an official MES paper",
       "endOfPaper": "END OF PAPER"
+    }
+  },
+  "classes": {
+    "subtitle": "Rant dan klas to profeser avek kod ki li donn twa.",
+    "joinTitle": "Rant dan enn klas",
+    "codeLabel": "Kod klas",
+    "codeHint": "8 let ek sif, par egzanp ABCD-EFGH.",
+    "join": "Rant dan klas",
+    "joining": "Pe rantre…",
+    "joined": "To finn rant dan {name}.",
+    "listTitle": "To bann klas",
+    "emptyTitle": "To pa ankor dan okenn klas",
+    "emptyBody": "Demann to profeser kod klas la, apre tap li lao.",
+    "teacher": "Profeser: {name}",
+    "grade": "Grade {grade}",
+    "archived": "Fini",
+    "leave": "Kit klas",
+    "privacy": "To profeser trouv to progre dan sa sizet la: leson fini, skor ek letan etid. To bann diskision avek tutor res prive.",
+    "errors": {
+      "format": "Get kod la: li ena 8 let ek sif, kouma ABCD-EFGH.",
+      "notFound": "Okenn klas pa ena sa kod la. Get li avek to profeser ek esey ankor.",
+      "archived": "Sa klas la finn fini. Demann to profeser enn nouvo kod.",
+      "generic": "Sa pa finn marse. Get to koneksion ek esey ankor."
     }
   }
 }

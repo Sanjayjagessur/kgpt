@@ -55,7 +55,8 @@
     "searchChats": "Chats",
     "untitledNote": "Untitled note",
     "searching": "Searching…",
-    "help": "Get help"
+    "help": "Get help",
+    "classes": "My classes"
   },
   "languages": {
     "en": "English",
@@ -1035,6 +1036,29 @@
       "answerLine": "Answer",
       "footer": "myKPT mock · not an official MES paper",
       "endOfPaper": "END OF PAPER"
+    }
+  },
+  "classes": {
+    "subtitle": "Join your teacher's class with the code they give you.",
+    "joinTitle": "Join a class",
+    "codeLabel": "Class code",
+    "codeHint": "8 letters and numbers, for example ABCD-EFGH.",
+    "join": "Join class",
+    "joining": "Joining…",
+    "joined": "You joined {name}.",
+    "listTitle": "Your classes",
+    "emptyTitle": "You haven't joined a class yet",
+    "emptyBody": "Ask your teacher for the class code, then type it above.",
+    "teacher": "Teacher: {name}",
+    "grade": "Grade {grade}",
+    "archived": "Ended",
+    "leave": "Leave class",
+    "privacy": "Your teacher sees your progress in this subject: lessons done, scores and time studied. Your tutor chats stay private.",
+    "errors": {
+      "format": "Check the code: it has 8 letters and numbers, like ABCD-EFGH.",
+      "notFound": "No class has this code. Check it with your teacher and try again.",
+      "archived": "This class has ended. Ask your teacher for a new code.",
+      "generic": "That didn't work. Check your connection and try again."
     }
   }
 }

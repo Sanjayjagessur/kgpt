@@ -55,7 +55,8 @@
     "searchChats": "Chats",
     "untitledNote": "Note sans titre",
     "searching": "Recherche…",
-    "help": "Obtenir de l'aide"
+    "help": "Obtenir de l'aide",
+    "classes": "Mes classes"
   },
   "languages": {
     "en": "English",
@@ -1035,6 +1036,29 @@
       "answerLine": "Answer",
       "footer": "myKPT mock · not an official MES paper",
       "endOfPaper": "END OF PAPER"
+    }
+  },
+  "classes": {
+    "subtitle": "Rejoins la classe de ton professeur avec le code qu'il te donne.",
+    "joinTitle": "Rejoindre une classe",
+    "codeLabel": "Code de la classe",
+    "codeHint": "8 lettres et chiffres, par exemple ABCD-EFGH.",
+    "join": "Rejoindre la classe",
+    "joining": "Connexion…",
+    "joined": "Tu as rejoint {name}.",
+    "listTitle": "Tes classes",
+    "emptyTitle": "Tu n'as encore rejoint aucune classe",
+    "emptyBody": "Demande le code de la classe à ton professeur, puis tape-le ci-dessus.",
+    "teacher": "Professeur : {name}",
+    "grade": "Grade {grade}",
+    "archived": "Terminée",
+    "leave": "Quitter la classe",
+    "privacy": "Ton professeur voit tes progrès dans cette matière : leçons faites, scores et temps d'étude. Tes discussions avec le tuteur restent privées.",
+    "errors": {
+      "format": "Vérifie le code : il a 8 lettres et chiffres, comme ABCD-EFGH.",
+      "notFound": "Aucune classe n'a ce code. Vérifie-le avec ton professeur et réessaie.",
+      "archived": "Cette classe est terminée. Demande un nouveau code à ton professeur.",
+      "generic": "Ça n'a pas marché. Vérifie ta connexion et réessaie."
     }
   }
 }
