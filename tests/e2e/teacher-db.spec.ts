@@ -4,6 +4,8 @@ import { adminClient, createTestUser, deleteTestStudent, signedInClient, type Te
 
 // Database-level checks for the teacher app (Phase 0). One browser project is enough.
 test.skip(({ isMobile }) => isMobile || !adminClient(), "runs once, needs Supabase keys");
+// Serial, with shared accounts: Supabase rate-limits sign-ins per IP.
+test.describe.configure({ mode: "serial", timeout: 600_000 });
 
 type User = { id: string; email: string; password: string; client: SupabaseClient };
 
@@ -39,10 +41,24 @@ function decide(client: SupabaseClient, id: string, decision: string, reason: st
   return client.rpc("decide_teacher_application", { p_application_id: id, p_decision: decision, p_reason: reason });
 }
 
+let sharedAdmin: Promise<User> | null = null;
+/** One Ministry admin shared by the whole file. */
+function ministryAdmin(): Promise<User> {
+  sharedAdmin ??= user("admin", "ministry_admin");
+  return sharedAdmin;
+}
+
+const sharedTeachers = new Map<string, Promise<{ teacher: User; admin: User }>>();
+/** A teacher approved through the real flow, shared per slot ("a", "b") to save sign-ins. */
+function sharedTeacher(slot: "a" | "b") {
+  if (!sharedTeachers.has(slot)) sharedTeachers.set(slot, approvedTeacher(`shared-${slot}`));
+  return sharedTeachers.get(slot)!;
+}
+
 /** An approved teacher (through the real application flow) plus the admin who approved them. */
 async function approvedTeacher(tag: string, subjects = ["mathematics"]) {
   const teacher = await user(`${tag}-t`);
-  const admin = await user(`${tag}-a`, "ministry_admin");
+  const admin = await ministryAdmin();
   const { data: appId, error } = await apply(teacher.client, { p_subjects: subjects });
   expect(error).toBeNull();
   const { error: decideError } = await decide(admin.client, appId as string, "approved");
@@ -106,7 +122,7 @@ test.describe("teacher applications", () => {
   test("only ministry admins can decide", async () => {
     const applicant = await user("dec-applicant");
     const student = await user("dec-student");
-    const { teacher } = await approvedTeacher("dec-teacher");
+    const { teacher } = await sharedTeacher("a");
     const { data: id } = await apply(applicant.client);
     expect((await decide(student.client, id as string, "approved")).error?.message).toContain("not_allowed");
     expect((await decide(teacher.client, id as string, "approved")).error?.message).toContain("not_allowed");
@@ -114,7 +130,7 @@ test.describe("teacher applications", () => {
 
   test("approval makes the account a teacher at that school", async () => {
     const applicant = await user("approve");
-    const admin = await user("approve-admin", "ministry_admin");
+    const admin = await ministryAdmin();
     const schoolId = await anySchoolId(applicant.client);
     const { data: id } = await apply(applicant.client, { p_school_id: schoolId });
     expect((await decide(admin.client, id as string, "approved")).error).toBeNull();
@@ -131,7 +147,7 @@ test.describe("teacher applications", () => {
 
   test("reject and needs_info require a reason", async () => {
     const applicant = await user("reason");
-    const admin = await user("reason-admin", "ministry_admin");
+    const admin = await ministryAdmin();
     const { data: id } = await apply(applicant.client);
     expect((await decide(admin.client, id as string, "rejected", "")).error?.message).toContain("reason_required");
     expect((await decide(admin.client, id as string, "needs_info", "   ")).error?.message).toContain("reason_required");
@@ -140,7 +156,7 @@ test.describe("teacher applications", () => {
 
   test("resubmit after needs_info returns to pending and clears the reason", async () => {
     const applicant = await user("resubmit");
-    const admin = await user("resubmit-admin", "ministry_admin");
+    const admin = await ministryAdmin();
     const { data: id } = await apply(applicant.client);
     expect((await decide(admin.client, id as string, "needs_info", "Please add your staff number")).error).toBeNull();
     const { data: before } = await applicant.client
@@ -160,7 +176,7 @@ test.describe("teacher applications", () => {
 
   test("simultaneous decisions: the second fails", async () => {
     const applicant = await user("race");
-    const admin1 = await user("race-a1", "ministry_admin");
+    const admin1 = await ministryAdmin();
     const admin2 = await user("race-a2", "ministry_admin");
     const { data: id } = await apply(applicant.client);
     const results = await Promise.all([
@@ -174,7 +190,7 @@ test.describe("teacher applications", () => {
   });
 
   test("teacher cannot submit an application", async () => {
-    const { teacher } = await approvedTeacher("teacher-apply");
+    const { teacher } = await sharedTeacher("a");
     const { error } = await apply(teacher.client);
     expect(error?.message).toContain("not_allowed");
   });
@@ -201,27 +217,27 @@ function join(client: SupabaseClient, code: string) {
 
 test.describe("classes", () => {
   test("teacher creates a class and gets an 8-character code", async () => {
-    const { teacher } = await approvedTeacher("cls-create");
+    const { teacher } = await sharedTeacher("a");
     const { row, error } = await createClass(teacher.client);
     expect(error).toBeNull();
     expect(row?.join_code).toMatch(CODE_RE);
   });
 
   test("teacher cannot create a class for a subject they did not apply for", async () => {
-    const { teacher } = await approvedTeacher("cls-subject");
+    const { teacher } = await sharedTeacher("a");
     const { error } = await createClass(teacher.client, "physics");
     expect(error?.message).toContain("subject_not_allowed");
   });
 
   test("student and ministry admin cannot create classes", async () => {
     const student = await user("cls-student");
-    const admin = await user("cls-admin", "ministry_admin");
+    const admin = await ministryAdmin();
     expect((await createClass(student.client)).error?.message).toContain("not_allowed");
     expect((await createClass(admin.client)).error?.message).toContain("not_allowed");
   });
 
   test("student joins with a loosely typed code", async () => {
-    const { teacher } = await approvedTeacher("cls-loose");
+    const { teacher } = await sharedTeacher("a");
     const { row } = await createClass(teacher.client);
     const code = row!.join_code;
     for (const typed of [
@@ -238,7 +254,7 @@ test.describe("classes", () => {
   });
 
   test("joining twice keeps one membership", async () => {
-    const { teacher } = await approvedTeacher("cls-twice");
+    const { teacher } = await sharedTeacher("a");
     const { row } = await createClass(teacher.client);
     const student = await user("cls-twice-s");
     expect((await join(student.client, row!.join_code)).data).toHaveLength(1);
@@ -255,7 +271,7 @@ test.describe("classes", () => {
   });
 
   test("archived class cannot be joined; my_classes shows it as archived", async () => {
-    const { teacher } = await approvedTeacher("cls-archive");
+    const { teacher } = await sharedTeacher("a");
     const { row } = await createClass(teacher.client);
     const member = await user("cls-archive-m");
     await join(member.client, row!.join_code);
@@ -268,15 +284,15 @@ test.describe("classes", () => {
   });
 
   test("teacher accounts cannot join classes", async () => {
-    const { teacher } = await approvedTeacher("cls-tjoin");
-    const { teacher: other } = await approvedTeacher("cls-tjoin2");
+    const { teacher } = await sharedTeacher("a");
+    const { teacher: other } = await sharedTeacher("b");
     const { row } = await createClass(teacher.client);
     expect((await join(other.client, row!.join_code)).error?.message).toContain("not_student");
   });
 
   test("teacher sees own roster, not another teacher's", async () => {
-    const { teacher } = await approvedTeacher("cls-roster");
-    const { teacher: other } = await approvedTeacher("cls-roster2");
+    const { teacher } = await sharedTeacher("a");
+    const { teacher: other } = await sharedTeacher("b");
     const { row } = await createClass(teacher.client);
     const student = await user("cls-roster-s");
     await adminClient()!.from("profiles").update({ display_name: "Roster Kid", grade: 9 }).eq("id", student.id);
@@ -292,7 +308,7 @@ test.describe("classes", () => {
   });
 
   test("teacher cannot read a student's chats or profile directly", async () => {
-    const { teacher } = await approvedTeacher("cls-privacy");
+    const { teacher } = await sharedTeacher("a");
     const { row } = await createClass(teacher.client);
     const student = await user("cls-privacy-s");
     await join(student.client, row!.join_code);
@@ -304,7 +320,7 @@ test.describe("classes", () => {
   });
 
   test("student leaves; teacher removes", async () => {
-    const { teacher } = await approvedTeacher("cls-leave");
+    const { teacher } = await sharedTeacher("a");
     const { row } = await createClass(teacher.client);
     const leaver = await user("cls-leave-s1");
     const removed = await user("cls-leave-s2");
@@ -336,13 +352,13 @@ type Overview = {
 test.describe("ministry overview", () => {
   test("ministry overview: admin only", async () => {
     const student = await user("ov-student");
-    const { teacher } = await approvedTeacher("ov-teacher");
+    const { teacher } = await sharedTeacher("a");
     expect((await student.client.rpc("ministry_overview")).error?.message).toContain("not_allowed");
     expect((await teacher.client.rpc("ministry_overview")).error?.message).toContain("not_allowed");
   });
 
   test("ministry overview counts", async () => {
-    const admin = await user("ov-admin", "ministry_admin");
+    const admin = await ministryAdmin();
     const { data: before, error } = await admin.client.rpc("ministry_overview");
     expect(error).toBeNull();
     const o = before as Overview;

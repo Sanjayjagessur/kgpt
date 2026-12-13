@@ -53,10 +53,9 @@ export async function createTestUser(tag: string, role: TestRole = "student") {
   const user = await createTestStudent(tag);
   if (!user) return null;
   if (role !== "student") {
-    // Cast: the generated types may predate the ministry_admin enum value.
     const { error } = await adminClient()!
       .from("profiles")
-      .update({ role } as never)
+      .update({ role })
       .eq("id", user.id);
     if (error) {
       await deleteTestStudent(user.id);
@@ -71,7 +70,11 @@ export async function signedInClient(email: string, password: string) {
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { error } = await client.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  return client;
+  // Supabase limits sign-ins per IP; wait and retry rather than fail the test.
+  for (let attempt = 0; ; attempt++) {
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (!error) return client;
+    if (error.status !== 429 || attempt >= 10) throw error;
+    await new Promise((r) => setTimeout(r, 30_000));
+  }
 }

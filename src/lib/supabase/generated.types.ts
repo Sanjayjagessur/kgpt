@@ -66,6 +66,37 @@ export type Database = {
           },
         ]
       }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          id: number
+          target_id: string | null
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: []
+      }
       bookmarks: {
         Row: {
           created_at: string
@@ -253,6 +284,102 @@ export type Database = {
           {
             foreignKeyName: "check_attempts_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_members: {
+        Row: {
+          class_id: string
+          joined_at: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          joined_at?: string
+          student_id: string
+        }
+        Update: {
+          class_id?: string
+          joined_at?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_members_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_members_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          academic_year: number
+          archived_at: string | null
+          created_at: string
+          grade: number
+          id: string
+          join_code: string
+          name: string
+          school_id: string
+          subject_id: string
+          teacher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year: number
+          archived_at?: string | null
+          created_at?: string
+          grade: number
+          id?: string
+          join_code: string
+          name: string
+          school_id: string
+          subject_id: string
+          teacher_id: string
+        }
+        Update: {
+          academic_year?: number
+          archived_at?: string | null
+          created_at?: string
+          grade?: number
+          id?: string
+          join_code?: string
+          name?: string
+          school_id?: string
+          subject_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "classes_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "classes_teacher_id_fkey"
+            columns: ["teacher_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -831,7 +958,15 @@ export type Database = {
           ui_locale?: Database["public"]["Enums"]["locale_code"]
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       quiz_attempts: {
         Row: {
@@ -881,6 +1016,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      schools: {
+        Row: {
+          created_at: string
+          id: string
+          is_placeholder: boolean
+          name: string
+          school_type: string
+          zone: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_placeholder?: boolean
+          name: string
+          school_type: string
+          zone: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_placeholder?: boolean
+          name?: string
+          school_type?: string
+          zone?: string
+        }
+        Relationships: []
       }
       student_exams: {
         Row: {
@@ -1202,6 +1365,63 @@ export type Database = {
           },
         ]
       }
+      teacher_applications: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_reason: string | null
+          full_name: string
+          id: string
+          note: string | null
+          school_id: string
+          staff_number: string | null
+          status: Database["public"]["Enums"]["application_status"]
+          subjects: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          full_name: string
+          id?: string
+          note?: string | null
+          school_id: string
+          staff_number?: string | null
+          status?: Database["public"]["Enums"]["application_status"]
+          subjects: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          full_name?: string
+          id?: string
+          note?: string | null
+          school_id?: string
+          staff_number?: string | null
+          status?: Database["public"]["Enums"]["application_status"]
+          subjects?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_applications_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       topic_mastery: {
         Row: {
           level: Database["public"]["Enums"]["mastery_level"]
@@ -1399,13 +1619,75 @@ export type Database = {
         }
         Returns: boolean
       }
+      archive_class: { Args: { p_class_id: string }; Returns: undefined }
+      class_roster: {
+        Args: { p_class_id: string }
+        Returns: {
+          display_name: string
+          grade: number
+          joined_at: string
+          student_id: string
+        }[]
+      }
       consume_ai_quota: {
         Args: { p_limit?: number; p_window_seconds?: number }
         Returns: number
       }
+      create_class: {
+        Args: {
+          p_academic_year: number
+          p_grade: number
+          p_name: string
+          p_subject_id: string
+        }
+        Returns: {
+          id: string
+          join_code: string
+        }[]
+      }
+      decide_teacher_application: {
+        Args: {
+          p_application_id: string
+          p_decision: Database["public"]["Enums"]["application_status"]
+          p_reason: string
+        }
+        Returns: undefined
+      }
       has_ai_access: { Args: Record<PropertyKey, never>; Returns: boolean }
+      has_role: {
+        Args: { r: Database["public"]["Enums"]["user_role"] }
+        Returns: boolean
+      }
+      join_class: {
+        Args: { p_code: string }
+        Returns: {
+          class_id: string
+          class_name: string
+          grade: number
+          subject_id: string
+          teacher_name: string
+        }[]
+      }
+      leave_class: { Args: { p_class_id: string }; Returns: undefined }
       log_study_time: { Args: { p_seconds: number }; Returns: undefined }
       mfe_normalize: { Args: { p: string }; Returns: string }
+      ministry_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_classes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          archived: boolean
+          class_id: string
+          class_name: string
+          grade: number
+          joined_at: string
+          subject_id: string
+          teacher_name: string
+        }[]
+      }
+      remove_class_member: {
+        Args: { p_class_id: string; p_student_id: string }
+        Returns: undefined
+      }
       search_syllabus: {
         Args: {
           p_grade: number
@@ -1429,8 +1711,19 @@ export type Database = {
           unit_id: string
         }[]
       }
+      submit_teacher_application: {
+        Args: {
+          p_full_name: string
+          p_note: string
+          p_school_id: string
+          p_staff_number: string
+          p_subjects: string[]
+        }
+        Returns: string
+      }
     }
     Enums: {
+      application_status: "pending" | "needs_info" | "approved" | "rejected"
       billing_plan: "monthly" | "yearly"
       bookmark_kind: "lesson" | "unit" | "message"
       chat_mode: "auto" | "explain" | "practice" | "homework" | "writing"
@@ -1446,7 +1739,7 @@ export type Database = {
         | "paused"
         | "canceled"
       syllabus_source: "official" | "teacher" | "generated"
-      user_role: "student" | "teacher"
+      user_role: "student" | "teacher" | "ministry_admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1577,6 +1870,7 @@ export const Constants = {
   },
   public: {
     Enums: {
+      application_status: ["pending", "needs_info", "approved", "rejected"],
       billing_plan: ["monthly", "yearly"],
       bookmark_kind: ["lesson", "unit", "message"],
       chat_mode: ["auto", "explain", "practice", "homework", "writing"],
@@ -1593,7 +1887,7 @@ export const Constants = {
         "canceled",
       ],
       syllabus_source: ["official", "teacher", "generated"],
-      user_role: ["student", "teacher"],
+      user_role: ["student", "teacher", "ministry_admin"],
     },
   },
 } as const
