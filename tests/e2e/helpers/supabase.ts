@@ -45,3 +45,33 @@ export async function passStartingCheck(
     });
   if (error) throw error;
 }
+
+export type TestRole = "student" | "teacher" | "ministry_admin";
+
+/** Throwaway user with the given role (set with the service role; roles are never browser-writable). */
+export async function createTestUser(tag: string, role: TestRole = "student") {
+  const user = await createTestStudent(tag);
+  if (!user) return null;
+  if (role !== "student") {
+    // Cast: the generated types may predate the ministry_admin enum value.
+    const { error } = await adminClient()!
+      .from("profiles")
+      .update({ role } as never)
+      .eq("id", user.id);
+    if (error) {
+      await deleteTestStudent(user.id);
+      throw error;
+    }
+  }
+  return user;
+}
+
+/** Anon-key client signed in as the given user, so RLS and role checks apply. */
+export async function signedInClient(email: string, password: string) {
+  const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await client.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return client;
+}
