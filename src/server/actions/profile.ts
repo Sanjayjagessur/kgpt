@@ -7,6 +7,7 @@ import { GRADES, SUBJECT_IDS, SUBJECTS } from "@/config/subjects";
 import { siteConfig } from "@/config/site";
 import { createClient } from "@/lib/supabase/server";
 import { getStudent } from "@/server/session";
+import { schoolPickerEnabled } from "@/server/school-picker";
 
 const localeSchema = z.enum(siteConfig.uiLocales);
 
@@ -84,5 +85,25 @@ export async function completeOnboarding(input: OnboardingInput) {
 
   await setLocaleCookie(uiLocale);
   revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
+const schoolSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("listed"), schoolId: z.uuid() }),
+  z.object({ status: z.enum(["not_listed", "no_school"]), schoolId: z.null() }),
+]);
+
+/** Saves the student's school (or that it isn't listed / they're not at a school). */
+export async function saveSchool(input: z.input<typeof schoolSchema>) {
+  const parsed = schoolSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "save" as const };
+  const student = await getStudent();
+  if (!student || !schoolPickerEnabled()) return { ok: false as const, error: "save" as const };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_student_school", {
+    p_school_id: parsed.data.schoolId as string,
+    p_status: parsed.data.status,
+  });
+  if (error) return { ok: false as const, error: "save" as const };
   return { ok: true as const };
 }

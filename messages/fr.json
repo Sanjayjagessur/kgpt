@@ -248,7 +248,7 @@
     "collect2": "Un prénom ou surnom, ton grade et tes matières.",
     "collect3": "Tes progrès, notes, cartes mémoire et discussions avec le tuteur.",
     "notTitle": "Ce que nous ne collectons pas",
-    "not1": "Pas de date de naissance, numéro de téléphone, adresse ou nom d'école.",
+    "not1": "Pas de date de naissance, de numéro de téléphone ni d'adresse.",
     "not2": "Pas de traceurs publicitaires. Nous ne vendons jamais de données.",
     "aiTitle": "Comment fonctionne le tuteur IA",
     "ai1": "Tes messages sont envoyés à notre fournisseur d'IA pour écrire une réponse. Ils ne servent pas à entraîner des modèles d'IA.",
@@ -257,7 +257,11 @@
     "control1": "Supprime n'importe quelle discussion depuis l'historique. Demande à un parent, tuteur ou enseignant de nous contacter pour supprimer ton compte.",
     "paymentTitle": "Paiements et accord parental",
     "payment1": "Un parent ou tuteur paie via Paddle, notre revendeur. Paddle conserve le nom, l'e-mail et la carte du payeur ; nous ne voyons jamais les numéros de carte.",
-    "payment2": "Quand un parent donne son accord, nous gardons son nom et la date, comme preuve du consentement."
+    "payment2": "Quand un parent donne son accord, nous gardons son nom et la date, comme preuve du consentement.",
+    "schoolTitle": "Ton école",
+    "school1": "L'école où tu vas, si tu nous la donnes ou si tu rejoins la classe d'un enseignant. Tu peux aussi dire que ton école n'est pas dans la liste, ou que tu n'es pas dans une école.",
+    "school2": "Le ministère de l'Éducation voit seulement combien d'élèves utilisent myKPT dans chaque école, jamais qui ils sont. Les groupes de moins de 5 élèves ne sont jamais affichés.",
+    "school3": "Si tu rejoins la classe d'un enseignant, cet enseignant voit que tu es dans sa classe."
   },
   "meta": {
     "description": "Plateforme d'apprentissage IA pour les élèves du secondaire à Maurice, selon le programme national."
@@ -1059,6 +1063,26 @@
       "notFound": "Aucune classe n'a ce code. Vérifie-le avec ton professeur et réessaie.",
       "archived": "Cette classe est terminée. Demande un nouveau code à ton professeur.",
       "generic": "Ça n'a pas marché. Vérifie ta connexion et réessaie."
+    }
+  },
+  "school": {
+    "metaTitle": "Ton école",
+    "title": "Dans quelle école vas-tu ?",
+    "body": "Le ministère voit combien d'élèves utilisent myKPT dans chaque école, jamais qui ils sont.",
+    "privacyLink": "Ce que nous en faisons",
+    "search": "Cherche ton école",
+    "searchHint": "Tape une partie du nom ou de la ville.",
+    "listLabel": "Écoles",
+    "noMatch": "Aucune école ne correspond. Vérifie l'orthographe ou choisis « Mon école n'est pas dans la liste ».",
+    "more": "Les {shown} premières sur {count}. Tape la suite pour réduire la liste.",
+    "otherLabel": "Ou",
+    "notListed": "Mon école n'est pas dans la liste",
+    "noSchool": "Je ne suis pas dans une école",
+    "save": "Enregistrer mon école",
+    "saving": "Enregistrement…",
+    "errors": {
+      "choose": "Choisis ton école, ou l'une des deux autres réponses.",
+      "save": "Ta réponse n'a pas été enregistrée. Vérifie ta connexion et réessaie."
     }
   }
 }
