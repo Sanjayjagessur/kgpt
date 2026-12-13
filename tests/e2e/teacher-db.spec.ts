@@ -319,3 +319,43 @@ test.describe("classes", () => {
     expect((await removed.client.rpc("my_classes")).data).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Ministry overview
+// ---------------------------------------------------------------------------
+type Overview = {
+  schools: { real: number; placeholder: number };
+  teachers: number;
+  students: number;
+  classes: number;
+  pendingApplications: number;
+  activeStudentsByWeek: { weekStart: string; count: number }[];
+  teachersSignedInLast7Days: number;
+};
+
+test.describe("ministry overview", () => {
+  test("ministry overview: admin only", async () => {
+    const student = await user("ov-student");
+    const { teacher } = await approvedTeacher("ov-teacher");
+    expect((await student.client.rpc("ministry_overview")).error?.message).toContain("not_allowed");
+    expect((await teacher.client.rpc("ministry_overview")).error?.message).toContain("not_allowed");
+  });
+
+  test("ministry overview counts", async () => {
+    const admin = await user("ov-admin", "ministry_admin");
+    const { data: before, error } = await admin.client.rpc("ministry_overview");
+    expect(error).toBeNull();
+    const o = before as Overview;
+    expect(o.activeStudentsByWeek).toHaveLength(8);
+    const weeks = o.activeStudentsByWeek.map((w) => w.weekStart);
+    expect([...weeks].sort()).toEqual(weeks);
+    for (const n of [o.schools.real, o.schools.placeholder, o.teachers, o.students, o.classes, o.pendingApplications, o.teachersSignedInLast7Days]) {
+      expect(n).toBeGreaterThanOrEqual(0);
+    }
+    expect(o.schools.placeholder).toBeGreaterThanOrEqual(6);
+    const applicant = await user("ov-applicant");
+    await apply(applicant.client);
+    const { data: after } = await admin.client.rpc("ministry_overview");
+    expect((after as Overview).pendingApplications).toBe(o.pendingApplications + 1);
+  });
+});
