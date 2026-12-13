@@ -17,6 +17,7 @@ import {
 import { localized, type Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/server/supabase-admin";
 import { anthropic } from "./client";
+import { trackAiCall } from "./usage-log";
 import { MODELS } from "./models";
 import { STAGE_NAMES, SUBJECT_NAMES } from "./prompts/names";
 import { MARKING_SYSTEM, markingPrompt, REVISION_SYSTEM, revisionPrompt } from "./prompts/revision";
@@ -113,13 +114,15 @@ export async function unitContext(admin: Client, unitId: string, locale: Locale)
 }
 
 async function ask<T extends z.ZodType>(schema: T, prompt: string): Promise<z.infer<T>> {
-  const response = await anthropic().messages.parse({
-    model: MODELS.main,
-    max_tokens: 16000,
-    system: [{ type: "text", text: REVISION_SYSTEM, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: "medium", format: zodOutputFormat(schema) },
-    messages: [{ role: "user", content: prompt }],
-  });
+  const response = await trackAiCall("revision", MODELS.main, () =>
+    anthropic().messages.parse({
+      model: MODELS.main,
+      max_tokens: 16000,
+      system: [{ type: "text", text: REVISION_SYSTEM, cache_control: { type: "ephemeral" } }],
+      output_config: { effort: "medium", format: zodOutputFormat(schema) },
+      messages: [{ role: "user", content: prompt }],
+    }),
+  );
   if (response.stop_reason === "refusal" || !response.parsed_output) {
     throw new RevisionGenerationError(`generation failed: ${response.stop_reason}`);
   }
@@ -214,28 +217,31 @@ export async function markExamAnswer(input: {
   answer: string;
   locale: Locale;
 }): Promise<{ awarded: number; feedback: ExamFeedback }> {
-  const response = await anthropic().messages.parse({
-    model: MODELS.main,
-    max_tokens: 4000,
-    system: [{ type: "text", text: MARKING_SYSTEM, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: "medium", format: zodOutputFormat(MarkingSchema) },
-    messages: [
-      {
-        role: "user",
-        content: markingPrompt({
-          subject: SUBJECT_NAMES[input.subjectId] ?? input.subjectId,
-          grade: input.grade,
-          stage: STAGE_NAMES[stageForGrade(input.grade)],
-          question: input.question,
-          markScheme: input.markScheme,
-          answer: input.answer,
-          locale: input.locale,
-        }),
-      },
-    ],
-  });
+  const response = await trackAiCall("revision", MODELS.main, () =>
+    anthropic().messages.parse({
+      model: MODELS.main,
+      max_tokens: 4000,
+      system: [{ type: "text", text: MARKING_SYSTEM, cache_control: { type: "ephemeral" } }],
+      output_config: { effort: "medium", format: zodOutputFormat(MarkingSchema) },
+      messages: [
+        {
+          role: "user",
+          content: markingPrompt({
+            subject: SUBJECT_NAMES[input.subjectId] ?? input.subjectId,
+            grade: input.grade,
+            stage: STAGE_NAMES[stageForGrade(input.grade)],
+            question: input.question,
+            markScheme: input.markScheme,
+            answer: input.answer,
+            locale: input.locale,
+          }),
+        },
+      ],
+    }),
+  );
   const out = response.parsed_output;
-  if (response.stop_reason === "refusal" || !out) throw new RevisionGenerationError(`marking failed: ${response.stop_reason}`);
+  if (response.stop_reason === "refusal" || !out)
+    throw new RevisionGenerationError(`marking failed: ${response.stop_reason}`);
 
   const points = input.markScheme.map((p, i) => ({
     point: p.point,

@@ -18,6 +18,7 @@ import {
 import { localized } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/server/supabase-admin";
 import { anthropic } from "./client";
+import { trackAiCall } from "./usage-log";
 import { MODELS } from "./models";
 import {
   MOCK_COMPARE_SYSTEM,
@@ -165,7 +166,7 @@ async function writeSection(section: MockSection, units: UnitForPrompt[]): Promi
     });
     let problem: string;
     try {
-      const response = await stream.finalMessage();
+      const response = await trackAiCall("mock_paper", MODELS.main, () => stream.finalMessage());
       logUsage(`section ${section.id}`, started, response.usage);
       const questions = response.parsed_output?.questions;
       problem = questions ? (sectionProblem(section, questions) ?? "") : `no output (${response.stop_reason})`;
@@ -212,13 +213,15 @@ const CompareSchema = z.object({
 async function disputedQuestions(questions: MockQuestion[]): Promise<Map<number, string>> {
   const started = Date.now();
   const client = paperForClient({ questions });
-  const solved = await anthropic().messages.parse({
-    model: MODELS.main,
-    max_tokens: 16000,
-    system: MOCK_SOLVE_SYSTEM,
-    output_config: { effort: "medium", format: zodOutputFormat(SolveSchema) },
-    messages: [{ role: "user", content: mockSolvePrompt(client) }],
-  });
+  const solved = await trackAiCall("mock_paper", MODELS.main, () =>
+    anthropic().messages.parse({
+      model: MODELS.main,
+      max_tokens: 16000,
+      system: MOCK_SOLVE_SYSTEM,
+      output_config: { effort: "medium", format: zodOutputFormat(SolveSchema) },
+      messages: [{ role: "user", content: mockSolvePrompt(client) }],
+    }),
+  );
   logUsage("solve", started, solved.usage);
   if (!solved.parsed_output) throw new MockGenerationError(`answer check failed: ${solved.stop_reason}`);
   const normalise = (id: string) =>
@@ -260,13 +263,15 @@ async function disputedQuestions(questions: MockQuestion[]): Promise<Map<number,
 
   if (toCompare.length) {
     const startedCompare = Date.now();
-    const compared = await anthropic().messages.parse({
-      model: MODELS.main,
-      max_tokens: 2000,
-      system: MOCK_COMPARE_SYSTEM,
-      output_config: { effort: "low", format: zodOutputFormat(CompareSchema) },
-      messages: [{ role: "user", content: mockComparePrompt(toCompare) }],
-    });
+    const compared = await trackAiCall("mock_paper", MODELS.main, () =>
+      anthropic().messages.parse({
+        model: MODELS.main,
+        max_tokens: 2000,
+        system: MOCK_COMPARE_SYSTEM,
+        output_config: { effort: "low", format: zodOutputFormat(CompareSchema) },
+        messages: [{ role: "user", content: mockComparePrompt(toCompare) }],
+      }),
+    );
     logUsage("compare", startedCompare, compared.usage);
     if (!compared.parsed_output) throw new MockGenerationError(`answer compare failed: ${compared.stop_reason}`);
     for (const raw of compared.parsed_output.disagree) {
@@ -307,18 +312,20 @@ async function rewriteQuestions(
   reasons: Map<number, string>,
 ): Promise<MockQuestion[]> {
   const started = Date.now();
-  const response = await anthropic()
-    .messages.stream({
-      model: MODELS.main,
-      max_tokens: 32000,
-      system: [{ type: "text", text: MOCK_PAPER_SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: {
-        effort: "medium",
-        format: zodOutputFormat(z.object({ questions: z.array(MockQuestionSchema) })),
-      },
-      messages: [{ role: "user", content: mockRewritePrompt({ units, questions: old, reasons }) }],
-    })
-    .finalMessage();
+  const response = await trackAiCall("mock_paper", MODELS.main, () =>
+    anthropic()
+      .messages.stream({
+        model: MODELS.main,
+        max_tokens: 32000,
+        system: [{ type: "text", text: MOCK_PAPER_SYSTEM, cache_control: { type: "ephemeral" } }],
+        output_config: {
+          effort: "medium",
+          format: zodOutputFormat(z.object({ questions: z.array(MockQuestionSchema) })),
+        },
+        messages: [{ role: "user", content: mockRewritePrompt({ units, questions: old, reasons }) }],
+      })
+      .finalMessage(),
+  );
   logUsage("rewrite", started, response.usage);
   if (!response.parsed_output) throw new MockGenerationError(`rewrite failed: ${response.stop_reason}`);
   const byNumber = new Map(response.parsed_output.questions.map((q) => [q.number, q]));

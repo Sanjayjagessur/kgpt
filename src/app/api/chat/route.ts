@@ -4,7 +4,15 @@ import { getTranslations } from "next-intl/server";
 import { provisionalTitle, SendMessageSchema, type ChatStreamEvent } from "@/lib/chat";
 import { createClient } from "@/lib/supabase/server";
 import { anthropic } from "@/server/ai/client";
-import { blockingOutputCategory, isBlockingInput, logModeration, moderate, type ModerationCategory } from "@/server/ai/moderation";
+import { MODELS } from "@/server/ai/models";
+import { recordAiCall } from "@/server/ai/usage-log";
+import {
+  blockingOutputCategory,
+  isBlockingInput,
+  logModeration,
+  moderate,
+  type ModerationCategory,
+} from "@/server/ai/moderation";
 import { OutputGuard } from "@/server/ai/output-guard";
 import { consumeAiQuota, hasAiAccess, PLAN_REQUIRED } from "@/server/ai/quota";
 import { redactPersonalData, stripReservedTags } from "@/lib/safety";
@@ -15,6 +23,18 @@ import { getStudent } from "@/server/session";
 import { createAdminClient } from "@/server/supabase-admin";
 
 export const maxDuration = 300;
+
+/** A request refused by the usage limit: counted for the Ministry dashboard, not sent to the AI. */
+async function rateLimited() {
+  await recordAiCall({
+    kind: "tutor",
+    model: MODELS.main,
+    tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
+    durationMs: 0,
+    outcome: "refused",
+  });
+  return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+}
 
 /**
  * Sends a student message and streams the tutor's reply as NDJSON
@@ -65,9 +85,9 @@ export async function POST(req: Request) {
     const { data } = await supabase.from("chats").select("id, subject_id").eq("id", existingId).maybeSingle();
     if (!data) return NextResponse.json({ error: "not_found" }, { status: 404 });
     chat = data;
-    if (!(await consumeAiQuota())) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+    if (!(await consumeAiQuota())) return rateLimited();
   } else {
-    if (!(await consumeAiQuota())) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+    if (!(await consumeAiQuota())) return rateLimited();
     const title = provisionalTitle(text, attachments[0]?.name ?? t("untitled"));
     const { data, error } = await supabase
       .from("chats")
@@ -145,6 +165,25 @@ export async function POST(req: Request) {
 
       send({ t: "start", chatId: chat.id, userMessageId: userMessage.id });
 
+      // One ai_calls row per tutor reply (counts and timing only, never content).
+      const tutorCall = {
+        started: Date.now(),
+        firstTextAt: null as number | null,
+        usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
+        recorded: false,
+      };
+      const recordTutorCall = async (outcome: "ok" | "failed" | "blocked" | "cancelled") => {
+        tutorCall.recorded = true;
+        await recordAiCall({
+          kind: "tutor",
+          model: MODELS.main,
+          tokens: tutorCall.usage,
+          firstTextMs: tutorCall.firstTextAt === null ? null : tutorCall.firstTextAt - tutorCall.started,
+          durationMs: Date.now() - tutorCall.started,
+          outcome,
+        });
+      };
+
       const titleJob =
         isNew && text && !blockedInput
           ? generateTitle(text).then(async (title) => {
@@ -156,6 +195,7 @@ export async function POST(req: Request) {
 
       try {
         if (blockedInput) {
+          await recordTutorCall("blocked");
           const reply =
             input.category === "self_harm"
               ? t("safety.support")
@@ -195,11 +235,13 @@ export async function POST(req: Request) {
         if (unitRef) send({ t: "unit", unit: unitRef });
 
         let stopReason: string | null = null;
-        const usage = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+        const usage = tutorCall.usage;
+        tutorCall.started = Date.now();
         try {
           const stream = anthropic().messages.stream(request, { signal: stop.signal });
           for await (const event of stream) {
             if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+              tutorCall.firstTextAt ??= Date.now();
               guard.push(event.delta.text);
             } else if (event.type === "message_start") {
               usage.input = event.message.usage.input_tokens;
@@ -225,6 +267,16 @@ export async function POST(req: Request) {
 
         let reply = guard.released;
         let replyUnit = unitRef?.id ?? null;
+        // Safety blocks and model refusals are not failures; an empty reply nobody stopped is.
+        await recordTutorCall(
+          guard.blocked || stopReason === "refusal"
+            ? "blocked"
+            : req.signal.aborted
+              ? "cancelled"
+              : !reply.trim()
+                ? "failed"
+                : "ok",
+        );
         if (guard.blocked || stopReason === "refusal" || (!reply.trim() && !req.signal.aborted)) {
           reply = t("safety.cantHelp");
           replyUnit = null; // "replace" also clears the chip on the client
@@ -235,6 +287,7 @@ export async function POST(req: Request) {
         send({ t: "done", messageId: reply.trim() ? await saveReply(reply, replyUnit) : null });
       } catch (err) {
         console.error("tutor reply failed", (err as Error).message);
+        if (!tutorCall.recorded) await recordTutorCall("failed");
         send({ t: "error", code: "generation_failed" });
       } finally {
         if (open) {

@@ -6,6 +6,7 @@ import { LessonContentSchema, type LessonContent } from "@/lib/lesson-content";
 import { localized } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/server/supabase-admin";
 import { anthropic } from "./client";
+import { trackAiCall } from "./usage-log";
 import { MODELS } from "./models";
 import { LESSON_SYSTEM, lessonPrompt } from "./prompts/lesson";
 import { STAGE_NAMES, SUBJECT_NAMES } from "./prompts/names";
@@ -52,26 +53,28 @@ async function generate(lessonId: string, locale: "en" | "fr" | "mfe"): Promise<
     throw new LessonGenerationError("lesson not found");
   }
 
-  const response = await anthropic().messages.parse({
-    model: MODELS.main,
-    max_tokens: 16000,
-    system: [{ type: "text", text: LESSON_SYSTEM, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: "medium", format: zodOutputFormat(LessonContentSchema) },
-    messages: [
-      {
-        role: "user",
-        content: lessonPrompt({
-          subject: SUBJECT_NAMES[unit.subject_id] ?? unit.subject_id,
-          grade: unit.grade,
-          stage: STAGE_NAMES[stageForGrade(unit.grade)],
-          unitTitle: localized(unit.title, "en"),
-          lessonTitle: localized(lesson.title, "en"),
-          objectives: Array.isArray(lesson.objectives) ? lesson.objectives.map(String) : [],
-          locale,
-        }),
-      },
-    ],
-  });
+  const response = await trackAiCall("lesson", MODELS.main, () =>
+    anthropic().messages.parse({
+      model: MODELS.main,
+      max_tokens: 16000,
+      system: [{ type: "text", text: LESSON_SYSTEM, cache_control: { type: "ephemeral" } }],
+      output_config: { effort: "medium", format: zodOutputFormat(LessonContentSchema) },
+      messages: [
+        {
+          role: "user",
+          content: lessonPrompt({
+            subject: SUBJECT_NAMES[unit.subject_id] ?? unit.subject_id,
+            grade: unit.grade,
+            stage: STAGE_NAMES[stageForGrade(unit.grade)],
+            unitTitle: localized(unit.title, "en"),
+            lessonTitle: localized(lesson.title, "en"),
+            objectives: Array.isArray(lesson.objectives) ? lesson.objectives.map(String) : [],
+            locale,
+          }),
+        },
+      ],
+    }),
+  );
 
   if (response.stop_reason === "refusal" || !response.parsed_output) {
     throw new LessonGenerationError(`generation failed: ${response.stop_reason}`);

@@ -5,6 +5,7 @@ import { CheckBankSchema, validateCheckBank, type CheckBank } from "@/lib/starti
 import type { LocaleCode } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/server/supabase-admin";
 import { anthropic } from "./client";
+import { trackAiCall } from "./usage-log";
 import { MODELS } from "./models";
 import { CHECK_SYSTEM, checkPrompt } from "./prompts/check";
 import { unitContext } from "./revision";
@@ -47,13 +48,15 @@ async function generate(unitId: string, locale: LocaleCode) {
 
   const admin = createAdminClient();
   const context = await unitContext(admin, unitId, locale);
-  const response = await anthropic().messages.parse({
-    model: MODELS.main,
-    max_tokens: 8000,
-    system: [{ type: "text", text: CHECK_SYSTEM, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: "medium", format: zodOutputFormat(CheckBankSchema) },
-    messages: [{ role: "user", content: checkPrompt({ ...context, locale }) }],
-  });
+  const response = await trackAiCall("starting_check", MODELS.main, () =>
+    anthropic().messages.parse({
+      model: MODELS.main,
+      max_tokens: 8000,
+      system: [{ type: "text", text: CHECK_SYSTEM, cache_control: { type: "ephemeral" } }],
+      output_config: { effort: "medium", format: zodOutputFormat(CheckBankSchema) },
+      messages: [{ role: "user", content: checkPrompt({ ...context, locale }) }],
+    }),
+  );
   if (response.stop_reason === "refusal" || !response.parsed_output) {
     throw new CheckGenerationError(`generation failed: ${response.stop_reason}`);
   }

@@ -7,6 +7,7 @@ import type { ChatMode } from "@/lib/supabase/database.types";
 import type { createClient } from "@/lib/supabase/server";
 import type { Student } from "@/server/session";
 import { anthropic } from "./client";
+import { trackAiCall } from "./usage-log";
 import { MODELS } from "./models";
 import { STAGE_NAMES, SUBJECT_NAMES } from "./prompts/names";
 import { TITLE_SYSTEM, TUTOR_SYSTEM, tutorContext } from "./prompts/tutor";
@@ -127,12 +128,14 @@ async function attachmentBlock(
 /** A short title for a new chat, from the student's first message. */
 export async function generateTitle(firstMessage: string): Promise<string | null> {
   try {
-    const response = await anthropic().messages.create({
-      model: MODELS.fast,
-      max_tokens: 30,
-      system: TITLE_SYSTEM,
-      messages: [{ role: "user", content: firstMessage.slice(0, 2000) }],
-    });
+    const response = await trackAiCall("title", MODELS.fast, () =>
+      anthropic().messages.create({
+        model: MODELS.fast,
+        max_tokens: 30,
+        system: TITLE_SYSTEM,
+        messages: [{ role: "user", content: firstMessage.slice(0, 2000) }],
+      }),
+    );
     const text = response.content.find((b) => b.type === "text")?.text ?? "";
     const title = text.replace(/^["'“”]+|["'“”.]+$/g, "").trim();
     return title ? title.slice(0, 120) : null;
