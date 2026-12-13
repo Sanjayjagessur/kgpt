@@ -189,6 +189,17 @@ test.describe("teacher applications", () => {
     expect(failures[0].error?.message).toContain("invalid_state");
   });
 
+  test("a rejection is final: the applicant cannot resubmit", async () => {
+    const applicant = await user("rejected-final");
+    const admin = await ministryAdmin();
+    const { data: id } = await apply(applicant.client);
+    expect((await decide(admin.client, id as string, "rejected", "Not on the staff list")).error).toBeNull();
+    const { error } = await apply(applicant.client, { p_staff_number: "T-1" });
+    expect(error?.message).toContain("invalid_state");
+    const { data: row } = await applicant.client.from("teacher_applications").select("status").single();
+    expect(row?.status).toBe("rejected");
+  });
+
   test("teacher cannot submit an application", async () => {
     const { teacher } = await sharedTeacher("a");
     const { error } = await apply(teacher.client);
@@ -373,5 +384,25 @@ test.describe("ministry overview", () => {
     await apply(applicant.client);
     const { data: after } = await admin.client.rpc("ministry_overview");
     expect((after as Overview).pendingApplications).toBe(o.pendingApplications + 1);
+  });
+
+  test("active students count only students who studied", async () => {
+    const admin = await ministryAdmin();
+    const { teacher } = await sharedTeacher("a");
+    const idle = await user("ov-idle");
+    const studying = await user("ov-studying");
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Indian/Mauritius" });
+    const thisWeek = async () => {
+      const { data } = await admin.client.rpc("ministry_overview");
+      return (data as Overview).activeStudentsByWeek.at(-1)!.count;
+    };
+    const before = await thisWeek();
+    await adminClient()!.from("study_days").insert([
+      { user_id: teacher.id, day: today, seconds: 600 },
+      { user_id: idle.id, day: today, seconds: 0 },
+    ]);
+    expect(await thisWeek()).toBe(before);
+    await adminClient()!.from("study_days").insert({ user_id: studying.id, day: today, seconds: 600 });
+    expect(await thisWeek()).toBe(before + 1);
   });
 });
