@@ -179,3 +179,143 @@ test.describe("teacher applications", () => {
     expect(error?.message).toContain("not_allowed");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Classes and membership
+// ---------------------------------------------------------------------------
+const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/;
+
+async function createClass(client: SupabaseClient, subject = "mathematics") {
+  const { data, error } = await client.rpc("create_class", {
+    p_name: "Grade 9 Blue",
+    p_subject_id: subject,
+    p_grade: 9,
+    p_academic_year: 2026,
+  });
+  return { row: (data as { id: string; join_code: string }[] | null)?.[0], error };
+}
+
+function join(client: SupabaseClient, code: string) {
+  return client.rpc("join_class", { p_code: code });
+}
+
+test.describe("classes", () => {
+  test("teacher creates a class and gets an 8-character code", async () => {
+    const { teacher } = await approvedTeacher("cls-create");
+    const { row, error } = await createClass(teacher.client);
+    expect(error).toBeNull();
+    expect(row?.join_code).toMatch(CODE_RE);
+  });
+
+  test("teacher cannot create a class for a subject they did not apply for", async () => {
+    const { teacher } = await approvedTeacher("cls-subject");
+    const { error } = await createClass(teacher.client, "physics");
+    expect(error?.message).toContain("subject_not_allowed");
+  });
+
+  test("student and ministry admin cannot create classes", async () => {
+    const student = await user("cls-student");
+    const admin = await user("cls-admin", "ministry_admin");
+    expect((await createClass(student.client)).error?.message).toContain("not_allowed");
+    expect((await createClass(admin.client)).error?.message).toContain("not_allowed");
+  });
+
+  test("student joins with a loosely typed code", async () => {
+    const { teacher } = await approvedTeacher("cls-loose");
+    const { row } = await createClass(teacher.client);
+    const code = row!.join_code;
+    for (const typed of [
+      code.toLowerCase(),
+      `${code.slice(0, 4)}-${code.slice(4)}`,
+      ` ${code.toLowerCase().split("").join(" ")}`,
+    ]) {
+      const student = await user("cls-loose-s");
+      const { data, error } = await join(student.client, typed);
+      expect(error).toBeNull();
+      expect(data).toHaveLength(1);
+      expect(data![0]).toMatchObject({ class_id: row!.id, class_name: "Grade 9 Blue", subject_id: "mathematics", grade: 9, teacher_name: "Test Teacher" });
+    }
+  });
+
+  test("joining twice keeps one membership", async () => {
+    const { teacher } = await approvedTeacher("cls-twice");
+    const { row } = await createClass(teacher.client);
+    const student = await user("cls-twice-s");
+    expect((await join(student.client, row!.join_code)).data).toHaveLength(1);
+    expect((await join(student.client, row!.join_code)).data).toHaveLength(1);
+    const { data: members } = await student.client.from("class_members").select("class_id");
+    expect(members).toHaveLength(1);
+  });
+
+  test("unknown code returns nothing", async () => {
+    const student = await user("cls-unknown");
+    const { data, error } = await join(student.client, "ZZZZZZZZ");
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
+  test("archived class cannot be joined; my_classes shows it as archived", async () => {
+    const { teacher } = await approvedTeacher("cls-archive");
+    const { row } = await createClass(teacher.client);
+    const member = await user("cls-archive-m");
+    await join(member.client, row!.join_code);
+    expect((await teacher.client.rpc("archive_class", { p_class_id: row!.id })).error).toBeNull();
+    const late = await user("cls-archive-late");
+    expect((await join(late.client, row!.join_code)).error?.message).toContain("class_archived");
+    const { data: mine } = await member.client.rpc("my_classes");
+    expect(mine).toHaveLength(1);
+    expect(mine![0]).toMatchObject({ class_id: row!.id, archived: true, teacher_name: "Test Teacher" });
+  });
+
+  test("teacher accounts cannot join classes", async () => {
+    const { teacher } = await approvedTeacher("cls-tjoin");
+    const { teacher: other } = await approvedTeacher("cls-tjoin2");
+    const { row } = await createClass(teacher.client);
+    expect((await join(other.client, row!.join_code)).error?.message).toContain("not_student");
+  });
+
+  test("teacher sees own roster, not another teacher's", async () => {
+    const { teacher } = await approvedTeacher("cls-roster");
+    const { teacher: other } = await approvedTeacher("cls-roster2");
+    const { row } = await createClass(teacher.client);
+    const student = await user("cls-roster-s");
+    await adminClient()!.from("profiles").update({ display_name: "Roster Kid", grade: 9 }).eq("id", student.id);
+    await join(student.client, row!.join_code);
+    const { data: roster, error } = await teacher.client.rpc("class_roster", { p_class_id: row!.id });
+    expect(error).toBeNull();
+    expect(roster).toHaveLength(1);
+    expect(roster![0]).toMatchObject({ student_id: student.id, display_name: "Roster Kid", grade: 9 });
+    expect((await other.client.rpc("class_roster", { p_class_id: row!.id })).error?.message).toContain("not_allowed");
+    // The other teacher cannot see the class row either.
+    const { data: classes } = await other.client.from("classes").select("id").eq("id", row!.id);
+    expect(classes).toEqual([]);
+  });
+
+  test("teacher cannot read a student's chats or profile directly", async () => {
+    const { teacher } = await approvedTeacher("cls-privacy");
+    const { row } = await createClass(teacher.client);
+    const student = await user("cls-privacy-s");
+    await join(student.client, row!.join_code);
+    await student.client.from("chats").insert({ user_id: student.id });
+    const { data: chats } = await teacher.client.from("chats").select("id").eq("user_id", student.id);
+    expect(chats).toEqual([]);
+    const { data: profiles } = await teacher.client.from("profiles").select("id").eq("id", student.id);
+    expect(profiles).toEqual([]);
+  });
+
+  test("student leaves; teacher removes", async () => {
+    const { teacher } = await approvedTeacher("cls-leave");
+    const { row } = await createClass(teacher.client);
+    const leaver = await user("cls-leave-s1");
+    const removed = await user("cls-leave-s2");
+    await join(leaver.client, row!.join_code);
+    await join(removed.client, row!.join_code);
+    expect((await leaver.client.rpc("leave_class", { p_class_id: row!.id })).error).toBeNull();
+    expect(
+      (await teacher.client.rpc("remove_class_member", { p_class_id: row!.id, p_student_id: removed.id })).error,
+    ).toBeNull();
+    const { data: roster } = await teacher.client.rpc("class_roster", { p_class_id: row!.id });
+    expect(roster).toEqual([]);
+    expect((await removed.client.rpc("my_classes")).data).toEqual([]);
+  });
+});
