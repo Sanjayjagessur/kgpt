@@ -39,6 +39,52 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_calls: {
+        Row: {
+          cache_read_tokens: number
+          cache_write_tokens: number
+          cost_usd: number
+          created_at: string
+          duration_ms: number
+          first_text_ms: number | null
+          id: number
+          input_tokens: number
+          kind: string
+          model: string
+          outcome: string
+          output_tokens: number
+        }
+        ComputedFields: never
+        Insert: {
+          cache_read_tokens?: number
+          cache_write_tokens?: number
+          cost_usd?: number
+          created_at?: string
+          duration_ms?: number
+          first_text_ms?: number | null
+          id?: never
+          input_tokens?: number
+          kind: string
+          model: string
+          outcome: string
+          output_tokens?: number
+        }
+        Update: {
+          cache_read_tokens?: number
+          cache_write_tokens?: number
+          cost_usd?: number
+          created_at?: string
+          duration_ms?: number
+          first_text_ms?: number | null
+          id?: never
+          input_tokens?: number
+          kind?: string
+          model?: string
+          outcome?: string
+          output_tokens?: number
+        }
+        Relationships: []
+      }
       ai_usage: {
         Row: {
           requests: number
@@ -614,6 +660,43 @@ export type Database = {
           },
         ]
       }
+      lesson_views: {
+        Row: {
+          id: number
+          lesson_id: string
+          user_id: string
+          viewed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: never
+          lesson_id: string
+          user_id: string
+          viewed_at?: string
+        }
+        Update: {
+          id?: never
+          lesson_id?: string
+          user_id?: string
+          viewed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_views_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_views_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lessons: {
         Row: {
           id: string
@@ -926,6 +1009,7 @@ export type Database = {
           onboarded_at: string | null
           role: Database["public"]["Enums"]["user_role"]
           school_id: string | null
+          school_status: string | null
           trial_ends_at: string
           tutor_locale: Database["public"]["Enums"]["locale_code"]
           ui_locale: Database["public"]["Enums"]["locale_code"]
@@ -940,6 +1024,7 @@ export type Database = {
           onboarded_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           school_id?: string | null
+          school_status?: string | null
           trial_ends_at?: string
           tutor_locale?: Database["public"]["Enums"]["locale_code"]
           ui_locale?: Database["public"]["Enums"]["locale_code"]
@@ -953,6 +1038,7 @@ export type Database = {
           onboarded_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           school_id?: string | null
+          school_status?: string | null
           trial_ends_at?: string
           tutor_locale?: Database["public"]["Enums"]["locale_code"]
           ui_locale?: Database["public"]["Enums"]["locale_code"]
@@ -1600,6 +1686,25 @@ export type Database = {
           },
         ]
       }
+      usd_rates: {
+        Row: {
+          id: number
+          set_at: string
+          usd_to_mur: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: never
+          set_at?: string
+          usd_to_mur: number
+        }
+        Update: {
+          id?: never
+          set_at?: string
+          usd_to_mur?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1671,6 +1776,7 @@ export type Database = {
       leave_class: { Args: { p_class_id: string }; Returns: undefined }
       log_study_time: { Args: { p_seconds: number }; Returns: undefined }
       mfe_normalize: { Args: { p: string }; Returns: string }
+      ministry_insights: { Args: { p_days: number }; Returns: Json }
       ministry_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       my_classes: {
         Args: Record<PropertyKey, never>
@@ -1710,6 +1816,10 @@ export type Database = {
           subject_id: string
           unit_id: string
         }[]
+      }
+      set_student_school: {
+        Args: { p_school_id: string; p_status: string }
+        Returns: undefined
       }
       submit_teacher_application: {
         Args: {

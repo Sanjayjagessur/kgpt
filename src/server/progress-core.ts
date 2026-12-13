@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LessonCheck } from "@/lib/lesson-content";
 import { createAdminClient } from "@/server/supabase-admin";
 
@@ -16,7 +15,7 @@ export async function recordLessonView(userId: string, lessonId: string) {
   const admin = createAdminClient();
   const now = new Date().toISOString();
   // One row per opening, for the Ministry's busiest-hours and topics. Never blocks progress.
-  const { error: viewError } = await (admin as unknown as SupabaseClient)
+  const { error: viewError } = await admin
     .from("lesson_views")
     .insert({ user_id: userId, lesson_id: lessonId, viewed_at: now });
   if (viewError) console.error("lesson view log failed", viewError.message);
