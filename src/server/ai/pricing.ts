@@ -81,3 +81,37 @@ export async function insertSafely(insert: () => PromiseLike<{ error: { message:
     console.error("ai_call_log_failed", (err as Error).message);
   }
 }
+
+/**
+ * Runs one AI call and hands its record to `record` without waiting for it:
+ * "ok" with its tokens, or "failed" (then re-throws). The call behaves exactly as before.
+ */
+export async function runTracked<T extends { usage: Parameters<typeof tokensFrom>[0] }>(
+  kind: AiCallKind,
+  model: string,
+  call: () => Promise<T>,
+  record: (e: AiCallEvent) => unknown,
+): Promise<T> {
+  const started = Date.now();
+  try {
+    const result = await call();
+    record({ kind, model, tokens: tokensFrom(result.usage), durationMs: Date.now() - started, outcome: "ok" });
+    return result;
+  } catch (err) {
+    record({ kind, model, tokens: tokensFrom(undefined), durationMs: Date.now() - started, outcome: "failed" });
+    throw err;
+  }
+}
+
+/** Times a tutor reply from the student's request to the first words released to them. */
+export function tutorTimer(now: () => number = Date.now) {
+  const started = now();
+  let firstShown: number | null = null;
+  return {
+    shown() {
+      firstShown ??= now();
+    },
+    firstTextMs: () => (firstShown === null ? null : firstShown - started),
+    durationMs: () => now() - started,
+  };
+}

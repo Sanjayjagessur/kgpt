@@ -5,6 +5,7 @@ import { provisionalTitle, SendMessageSchema, type ChatStreamEvent } from "@/lib
 import { createClient } from "@/lib/supabase/server";
 import { anthropic } from "@/server/ai/client";
 import { MODELS } from "@/server/ai/models";
+import { tutorTimer } from "@/server/ai/pricing";
 import { recordAiCall } from "@/server/ai/usage-log";
 import {
   blockingOutputCategory,
@@ -25,8 +26,8 @@ import { createAdminClient } from "@/server/supabase-admin";
 export const maxDuration = 300;
 
 /** A request refused by the usage limit: counted for the Ministry dashboard, not sent to the AI. */
-async function rateLimited() {
-  await recordAiCall({
+function rateLimited() {
+  recordAiCall({
     kind: "tutor",
     model: MODELS.main,
     tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
@@ -47,6 +48,8 @@ async function rateLimited() {
  * saved server-side with the service role.
  */
 export async function POST(req: Request) {
+  // Tutor speed is timed from here: what the student actually waits for.
+  const timer = tutorTimer();
   const student = await getStudent();
   if (!student) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!student.profile.onboarded_at || student.profile.grade == null) {
@@ -167,19 +170,17 @@ export async function POST(req: Request) {
 
       // One ai_calls row per tutor reply (counts and timing only, never content).
       const tutorCall = {
-        started: Date.now(),
-        firstTextAt: null as number | null,
         usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
         recorded: false,
       };
-      const recordTutorCall = async (outcome: "ok" | "failed" | "blocked" | "cancelled") => {
+      const recordTutorCall = (outcome: "ok" | "failed" | "blocked" | "cancelled") => {
         tutorCall.recorded = true;
-        await recordAiCall({
+        recordAiCall({
           kind: "tutor",
           model: MODELS.main,
           tokens: tutorCall.usage,
-          firstTextMs: tutorCall.firstTextAt === null ? null : tutorCall.firstTextAt - tutorCall.started,
-          durationMs: Date.now() - tutorCall.started,
+          firstTextMs: timer.firstTextMs(),
+          durationMs: timer.durationMs(),
           outcome,
         });
       };
@@ -195,7 +196,7 @@ export async function POST(req: Request) {
 
       try {
         if (blockedInput) {
-          await recordTutorCall("blocked");
+          recordTutorCall("blocked");
           const reply =
             input.category === "self_harm"
               ? t("safety.support")
@@ -224,7 +225,10 @@ export async function POST(req: Request) {
         const onClientAbort = () => stop.abort();
         req.signal.addEventListener("abort", onClientAbort);
         const guard = new OutputGuard(
-          (chunk) => send({ t: "delta", text: chunk }),
+          (chunk) => {
+            timer.shown();
+            send({ t: "delta", text: chunk });
+          },
           (category) => {
             void logModeration(student.id, category as ModerationCategory, "output");
             stop.abort();
@@ -236,12 +240,10 @@ export async function POST(req: Request) {
 
         let stopReason: string | null = null;
         const usage = tutorCall.usage;
-        tutorCall.started = Date.now();
         try {
           const stream = anthropic().messages.stream(request, { signal: stop.signal });
           for await (const event of stream) {
             if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-              tutorCall.firstTextAt ??= Date.now();
               guard.push(event.delta.text);
             } else if (event.type === "message_start") {
               usage.input = event.message.usage.input_tokens;
@@ -268,7 +270,7 @@ export async function POST(req: Request) {
         let reply = guard.released;
         let replyUnit = unitRef?.id ?? null;
         // Safety blocks and model refusals are not failures; an empty reply nobody stopped is.
-        await recordTutorCall(
+        recordTutorCall(
           guard.blocked || stopReason === "refusal"
             ? "blocked"
             : req.signal.aborted
@@ -287,7 +289,7 @@ export async function POST(req: Request) {
         send({ t: "done", messageId: reply.trim() ? await saveReply(reply, replyUnit) : null });
       } catch (err) {
         console.error("tutor reply failed", (err as Error).message);
-        if (!tutorCall.recorded) await recordTutorCall("failed");
+        if (!tutorCall.recorded) recordTutorCall("failed");
         send({ t: "error", code: "generation_failed" });
       } finally {
         if (open) {

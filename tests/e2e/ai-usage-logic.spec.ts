@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { aiCallRow, costUsd, insertSafely, tokensFrom } from "../../src/server/ai/pricing";
+import { recentTutorHealthy } from "../../src/server/ai/tutor-health";
+import { aiCallRow, costUsd, insertSafely, runTracked, tokensFrom, tutorTimer, type AiCallEvent } from "../../src/server/ai/pricing";
 
 // Pure logic: no browser or server needed, so run it once.
 test.beforeEach(({}, testInfo) => {
@@ -67,4 +68,63 @@ test("insertSafely never throws, whatever the insert does", async () => {
     console.error = original;
   }
   expect(errors).toHaveLength(2);
+});
+
+// The record is handed off, never awaited: a slow or stuck database must not hold up the student.
+const NEVER = () => new Promise<void>(() => {});
+const settle = <T>(p: Promise<T>) =>
+  Promise.race([p, new Promise<"stuck">((r) => setTimeout(() => r("stuck"), 500))]);
+
+test("runTracked returns the reply without waiting for the record to be saved", async () => {
+  const seen: AiCallEvent[] = [];
+  const result = await settle(
+    runTracked("lesson", "claude-haiku-4-5", async () => ({ usage: { input_tokens: 3, output_tokens: 4 } }), (e) => {
+      seen.push(e);
+      return NEVER();
+    }),
+  );
+  expect(result).not.toBe("stuck");
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatchObject({ kind: "lesson", outcome: "ok", tokens: { input: 3, output: 4 } });
+});
+
+test("runTracked re-throws a failed call without waiting for the record", async () => {
+  const seen: AiCallEvent[] = [];
+  const outcome = await settle(
+    runTracked("revision", "claude-sonnet-5", async () => {
+      throw new Error("overloaded");
+    }, (e) => {
+      seen.push(e);
+      return NEVER();
+    }).then(
+      () => "resolved",
+      (err: Error) => err.message,
+    ),
+  );
+  expect(outcome).toBe("overloaded");
+  expect(seen[0]).toMatchObject({ kind: "revision", outcome: "failed" });
+});
+
+test("tutorTimer measures from the student's request to the first words they see", () => {
+  let now = 1_000;
+  const timer = tutorTimer(() => now);
+  now = 1_900; // moderation, history, retrieval...
+  expect(timer.firstTextMs()).toBeNull();
+  now = 2_500;
+  timer.shown(); // first chunk released by the output guard
+  now = 3_000;
+  timer.shown(); // later chunks don't move it
+  now = 6_000;
+  expect(timer.firstTextMs()).toBe(1_500);
+  expect(timer.durationMs()).toBe(5_000);
+});
+
+test("recentTutorHealthy fails when most recent tutor replies failed (e.g. credit ran out)", () => {
+  expect(recentTutorHealthy([])).toBe(true); // quiet night: nothing to judge
+  expect(recentTutorHealthy(["failed", "failed"])).toBe(true); // too few to judge
+  expect(recentTutorHealthy(["failed", "failed", "failed"])).toBe(false);
+  expect(recentTutorHealthy(["ok", "failed", "failed", "ok"])).toBe(true); // half is not most
+  expect(recentTutorHealthy(["ok", "failed", "failed", "failed"])).toBe(false);
+  // Safety blocks, refusals and cancellations are not failures.
+  expect(recentTutorHealthy(["blocked", "refused", "cancelled", "ok"])).toBe(true);
 });

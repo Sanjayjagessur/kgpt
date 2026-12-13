@@ -91,7 +91,7 @@ test("teachers cannot call set_student_school", async () => {
 type Insights = {
   period: { from: string; to: string };
   recordedSince: { aiCalls: string | null; lessonViews: string | null; studentSchools: string | null };
-  activeStudents: number;
+  activeStudents: number | null;
   schoolsUsing: number;
   schools: {
     group: "school" | "not_listed" | "no_school" | "not_given";
@@ -103,6 +103,7 @@ type Insights = {
     classes: number;
   }[];
   hours: { dow: number; hour: number; students: number | null }[];
+  hourOfDay: { hour: number; students: number | null }[];
   topics: unknown[];
   struggling: unknown[];
   ai: {
@@ -134,6 +135,7 @@ async function insights(days = 30): Promise<Insights> {
 
 const insertedCalls: number[] = [];
 let testSchoolId: string | null = null;
+let loneSchoolId: string | null = null;
 test.afterAll(async () => {
   const admin = adminClient()!;
   if (insertedCalls.length) await admin.from("ai_calls").delete().in("id", insertedCalls);
@@ -141,6 +143,10 @@ test.afterAll(async () => {
   if (testSchoolId) {
     await Promise.all(created.map((id) => deleteTestStudent(id)));
     await admin.from("schools").delete().eq("id", testSchoolId);
+  }
+  if (loneSchoolId) {
+    await Promise.all(created.map((id) => deleteTestStudent(id)));
+    await admin.from("schools").delete().eq("id", loneSchoolId);
   }
 });
 
@@ -188,15 +194,21 @@ test("ministry_insights rejects other periods", async () => {
 test("ministry_insights returns every part, with 168 hour cells", async () => {
   const i = await insights(7);
   expect(Object.keys(i).sort()).toEqual(
-    ["activeStudents", "ai", "hours", "period", "recordedSince", "schools", "schoolsUsing", "struggling", "topics", "usdToMur"].sort(),
+    ["activeStudents", "ai", "hourOfDay", "hours", "period", "recordedSince", "schools", "schoolsUsing", "struggling", "topics", "usdToMur"].sort(),
   );
   expect(i.hours).toHaveLength(168);
   expect(i.hours.every((h) => h.dow >= 1 && h.dow <= 7 && h.hour >= 0 && h.hour <= 23)).toBe(true);
-  expect(typeof i.activeStudents).toBe("number");
+  expect(i.activeStudents === null || typeof i.activeStudents === "number").toBe(true);
+  expect(i.hourOfDay.map((h) => h.hour)).toEqual([...Array(24).keys()]);
   expect(typeof i.ai.costUsdThisMonth).toBe("number");
   expect(i.period.from <= i.period.to).toBe(true);
   // Never a count between 1 and 4 anywhere.
-  const counts = [...i.schools.map((s) => s.activeStudents), ...i.hours.map((h) => h.students)];
+  const counts = [
+    i.activeStudents,
+    ...i.schools.map((s) => s.activeStudents),
+    ...i.hours.map((h) => h.students),
+    ...i.hourOfDay.map((h) => h.students),
+  ];
   expect(counts.filter((c) => c !== null && c > 0 && c < 5)).toEqual([]);
 });
 
@@ -215,6 +227,37 @@ test("small schools are hidden until they reach 5 students", async () => {
   row = (await insights(7)).schools.find((s) => s.id === testSchoolId);
   expect(row?.activeStudents).toBe(5);
   expect(row?.zone).toBe("Test zone");
+});
+
+/** What an officer could work out by subtraction: active students minus every shown row. */
+function hiddenTotal(i: Insights): number {
+  return (i.activeStudents ?? 0) - i.schools.reduce((sum, r) => sum + (r.activeStudents ?? 0), 0);
+}
+
+test("a hidden small group can't be worked out from the total", async () => {
+  const { data, error } = await adminClient()!
+    .from("schools")
+    .insert({ name: `Insights Lone School ${Date.now()}`, zone: "Test zone", school_type: "Test", is_placeholder: true })
+    .select("id")
+    .single();
+  expect(error).toBeNull();
+  loneSchoolId = data!.id as string;
+  await activeStudentAt(loneSchoolId, "lone");
+  for (const days of [7, 30, 90]) {
+    const i = await insights(days);
+    const hidden = i.activeStudents === null ? 0 : hiddenTotal(i);
+    // Either nothing is hidden, or what's hidden together is at least 5 students.
+    expect(hidden === 0 || hidden >= 5, `period ${days}: hidden total ${hidden}`).toBe(true);
+    expect(i.schools.find((r) => r.id === loneSchoolId)?.activeStudents ?? null).toBeNull();
+  }
+});
+
+test("busiest hours count each student once per hour of the day", async () => {
+  const i = await insights(90);
+  for (const h of i.hourOfDay) expect(h.students === null || h.students === 0 || h.students >= 5).toBe(true);
+  // A student active in an hour on several days counts once, so no hour can exceed the active total.
+  const most = Math.max(0, ...i.hourOfDay.map((h) => h.students ?? 0));
+  expect(most).toBeLessThanOrEqual(i.activeStudents ?? 0);
 });
 
 test("ai cost sums this month's calls", async () => {
