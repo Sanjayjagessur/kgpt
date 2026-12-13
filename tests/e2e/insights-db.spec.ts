@@ -224,8 +224,12 @@ test("small schools are hidden until they reach 5 students", async () => {
   let row = (await insights(7)).schools.find((s) => s.id === testSchoolId);
   expect(row?.activeStudents ?? null).toBeNull();
   for (let n = 4; n <= 5; n++) await activeStudentAt(testSchoolId, `sch${n}`);
-  row = (await insights(7)).schools.find((s) => s.id === testSchoolId);
-  expect(row?.activeStudents).toBe(5);
+  const i = await insights(7);
+  row = i.schools.find((s) => s.id === testSchoolId);
+  // At 5 it is shown exactly, unless it is the row hidden alongside another small group
+  // (then what is hidden together is at least 5, so neither can be worked out).
+  if (row?.activeStudents === null) expect(hiddenTotal(i)).toBeGreaterThan(5); // its 5 plus the small group
+  else expect(row?.activeStudents).toBe(5);
   expect(row?.zone).toBe("Test zone");
 });
 
