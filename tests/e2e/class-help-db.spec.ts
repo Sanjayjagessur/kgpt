@@ -28,13 +28,15 @@ async function teacher(tag: string): Promise<User> {
   const { data: school } = await admin().from("schools").select("id").limit(1).single();
   expect(
     (
-      await admin().from("teacher_applications").insert({
-        user_id: t.id,
-        full_name: "Test Teacher",
-        school_id: school!.id,
-        subjects: ["mathematics"],
-        status: "approved",
-      })
+      await admin()
+        .from("teacher_applications")
+        .insert({
+          user_id: t.id,
+          full_name: "Test Teacher",
+          school_id: school!.id,
+          subjects: ["mathematics"],
+          status: "approved",
+        })
     ).error,
   ).toBeNull();
   await admin().from("profiles").update({ school_id: school!.id }).eq("id", t.id);
@@ -55,7 +57,13 @@ async function classWith(t: User, students: User[]): Promise<string> {
 }
 
 async function unitIds(subject: string, n: number): Promise<string[]> {
-  const { data } = await admin().from("units").select("id").eq("subject_id", subject).eq("grade", 9).order("position").limit(n);
+  const { data } = await admin()
+    .from("units")
+    .select("id")
+    .eq("subject_id", subject)
+    .eq("grade", 9)
+    .order("position")
+    .limit(n);
   return (data ?? []).map((u) => u.id);
 }
 
@@ -74,16 +82,18 @@ function questionsAndAnswers(right: number) {
 
 async function seedCheck(studentId: string, unitId: string, right: number, completedAt: string) {
   const { questions, answers } = questionsAndAnswers(right);
-  const { error } = await admin().from("check_attempts").insert({
-    user_id: studentId,
-    unit_id: unitId,
-    locale: "en",
-    questions: questions.map((q) => ({ ...q, lessonPositions: [1], prerequisite: "" })),
-    answers,
-    result: { lessons: [], prerequisites: [] },
-    created_at: completedAt,
-    completed_at: completedAt,
-  });
+  const { error } = await admin()
+    .from("check_attempts")
+    .insert({
+      user_id: studentId,
+      unit_id: unitId,
+      locale: "en",
+      questions: questions.map((q) => ({ ...q, lessonPositions: [1], prerequisite: "" })),
+      answers,
+      result: { lessons: [], prerequisites: [] },
+      created_at: completedAt,
+      completed_at: completedAt,
+    });
   expect(error).toBeNull();
 }
 
@@ -107,7 +117,13 @@ async function seedQuiz(studentId: string, unitId: string, score: number, comple
   return data!.id as number;
 }
 
-type Recent = { student_id: string; unit_id: string; source: string; score: number | null; questions: { explanation?: string }[] };
+type Recent = {
+  student_id: string;
+  unit_id: string;
+  source: string;
+  score: number | null;
+  questions: { explanation?: string }[];
+};
 
 test("class_recent_attempts returns the latest attempt per student and unit", async () => {
   const t = await teacher("recent");
@@ -141,7 +157,9 @@ test("only the class's active teacher can read results", async () => {
     expect((await c.rpc("class_practice", { p_class_id: classId })).error?.message).toContain("not_allowed");
   }
   await admin().from("classes").update({ archived_at: new Date().toISOString() }).eq("id", classId);
-  expect((await t.client.rpc("class_recent_attempts", { p_class_id: classId })).error?.message).toContain("not_allowed");
+  expect((await t.client.rpc("class_recent_attempts", { p_class_id: classId })).error?.message).toContain(
+    "not_allowed",
+  );
   expect((await t.client.rpc("class_practice", { p_class_id: classId })).error?.message).toContain("not_allowed");
 });
 
@@ -153,7 +171,11 @@ test("assign_practice creates once per student and skips non-members", async () 
   const [u1] = await unitIds("mathematics", 1);
   const [physics] = await unitIds("physics", 1);
 
-  const first = await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id, outsider.id] });
+  const first = await t.client.rpc("assign_practice", {
+    p_class_id: classId,
+    p_unit_id: u1,
+    p_student_ids: [s.id, outsider.id],
+  });
   expect(first.error).toBeNull();
   expect(first.data).toBe(1);
   const again = await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] });
@@ -162,7 +184,11 @@ test("assign_practice creates once per student and skips non-members", async () 
   const { data: practice } = await t.client.rpc("class_practice", { p_class_id: classId });
   expect(practice).toHaveLength(1);
 
-  const wrong = await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: physics, p_student_ids: [s.id] });
+  const wrong = await t.client.rpc("assign_practice", {
+    p_class_id: classId,
+    p_unit_id: physics,
+    p_student_ids: [s.id],
+  });
   expect(wrong.error?.message).toContain("invalid_unit");
 });
 
@@ -182,9 +208,15 @@ test("finishing a quiz on the unit completes practice from every class", async (
   expect(pending.data?.every((r) => r.completed_at === null)).toBe(true);
 
   const attemptId = await seedQuiz(s.id, u1, 0, null);
-  await admin().from("quiz_attempts").update({ score: 70, answers: [1, 1, 1, 0], completed_at: new Date().toISOString() }).eq("id", attemptId);
+  await admin()
+    .from("quiz_attempts")
+    .update({ score: 70, answers: [1, 1, 1, 0], completed_at: new Date().toISOString() })
+    .eq("id", attemptId);
 
-  const { data } = await admin().from("practice_assignments").select("score, quiz_attempt_id, completed_at").eq("student_id", s.id);
+  const { data } = await admin()
+    .from("practice_assignments")
+    .select("score, quiz_attempt_id, completed_at")
+    .eq("student_id", s.id);
   expect(data).toHaveLength(2);
   for (const r of data!) {
     expect(Number(r.score)).toBe(70);
@@ -222,7 +254,10 @@ test("my_practice shows each unit once and hides stale, ended or left classes", 
   const c3 = await classWith(t3, [s]);
   await t3.client.rpc("assign_practice", { p_class_id: c3, p_unit_id: u1, p_student_ids: [s.id] });
   expect(await mine()).toHaveLength(1);
-  await admin().from("practice_assignments").update({ created_at: daysAgo(15) }).eq("class_id", c3);
+  await admin()
+    .from("practice_assignments")
+    .update({ created_at: daysAgo(15) })
+    .eq("class_id", c3);
   expect(await mine()).toHaveLength(0);
 
   // A removed student is not in that class's results any more.
@@ -242,7 +277,11 @@ test("students cannot read or write assignments directly", async () => {
 
   const { data } = await s.client.from("practice_assignments").select("id");
   expect(data ?? []).toHaveLength(0);
-  const { error } = await s.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] });
+  const { error } = await s.client.rpc("assign_practice", {
+    p_class_id: classId,
+    p_unit_id: u1,
+    p_student_ids: [s.id],
+  });
   expect(error?.message).toContain("not_allowed");
 });
 
@@ -251,8 +290,13 @@ test("practice that went stale can be set again and reaches the student", async 
   const s = await user("stale-s");
   const classId = await classWith(t, [s]);
   const [u1] = await unitIds("mathematics", 1);
-  expect((await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] })).data).toBe(1);
-  await admin().from("practice_assignments").update({ created_at: daysAgo(15) }).eq("class_id", classId);
+  expect(
+    (await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] })).data,
+  ).toBe(1);
+  await admin()
+    .from("practice_assignments")
+    .update({ created_at: daysAgo(15) })
+    .eq("class_id", classId);
   expect(((await s.client.rpc("my_practice")).data as unknown[]).length).toBe(0);
 
   const again = await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] });
@@ -272,26 +316,30 @@ test("an odd stored attempt does not break the class results", async () => {
   const good = { question: "Q0", options: ["a", "b", "c", "d"], correctOption: 1, explanation: "why", bankIndex: 0 };
   expect(
     (
-      await admin().from("quiz_attempts").insert({
-        user_id: s.id,
-        unit_id: u1,
-        questions: [good, "oops", null],
-        answers: [1, 1, 1],
-        score: 33,
-        completed_at: new Date().toISOString(),
-      })
+      await admin()
+        .from("quiz_attempts")
+        .insert({
+          user_id: s.id,
+          unit_id: u1,
+          questions: [good, "oops", null],
+          answers: [1, 1, 1],
+          score: 33,
+          completed_at: new Date().toISOString(),
+        })
     ).error,
   ).toBeNull();
   expect(
     (
-      await admin().from("quiz_attempts").insert({
-        user_id: s.id,
-        unit_id: u2,
-        questions: { not: "an array" },
-        answers: [],
-        score: 0,
-        completed_at: new Date().toISOString(),
-      })
+      await admin()
+        .from("quiz_attempts")
+        .insert({
+          user_id: s.id,
+          unit_id: u2,
+          questions: { not: "an array" },
+          answers: [],
+          score: 0,
+          completed_at: new Date().toISOString(),
+        })
     ).error,
   ).toBeNull();
 
