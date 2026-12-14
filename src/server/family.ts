@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import type { ParentReport } from "@/lib/parent-report";
 import { createClient } from "@/lib/supabase/server";
+import { familyUrl } from "@/lib/whatsapp";
+import { getOrigin } from "@/server/origin";
 
 /** One cookie per link, so a replaced link's cookie never opens the new one. */
 export function familyCookieName(token: string): string {
@@ -27,4 +29,19 @@ export async function getFamilyState(token: string): Promise<FamilyState> {
     if (data) return { state: "report", report: data as unknown as ParentReport };
   }
   return { state: "confirm", firstName: state.firstName };
+}
+
+export type MyParentLink = {
+  url: string;
+  createdAt: string;
+  consents: { parentName: string; consentedAt: string }[];
+};
+
+/** The signed-in student's parent link (created on first use), or null if unavailable. */
+export async function getMyParentLink(): Promise<MyParentLink | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_parent_link");
+  if (error || !data) return null;
+  const link = data as unknown as { token: string; createdAt: string; consents: MyParentLink["consents"] };
+  return { url: familyUrl(await getOrigin(), link.token), createdAt: link.createdAt, consents: link.consents };
 }

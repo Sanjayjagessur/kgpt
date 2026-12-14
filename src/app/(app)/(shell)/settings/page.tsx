@@ -1,13 +1,15 @@
-import { LogOut, ShieldCheck } from "lucide-react";
+import { HeartHandshake, LogOut, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { signOut } from "@/app/(auth)/actions";
 import { PlanSection } from "@/components/billing/plan-section";
 import { PageHeader } from "@/components/common/page-header";
+import { ParentLinkSettings } from "@/components/family/parent-link-settings";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { Button } from "@/components/ui/button";
 import { isUiLocale, siteConfig, type TutorLocale } from "@/config/site";
+import { getMyParentLink } from "@/server/family";
 import { requireStudent } from "@/server/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,7 +19,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SettingsPage() {
   const student = await requireStudent();
-  const [t, tn] = await Promise.all([getTranslations("settings"), getTranslations("nav")]);
+  const [t, tn, tp, parentLink] = await Promise.all([
+    getTranslations("settings"),
+    getTranslations("nav"),
+    getTranslations("parentLink"),
+    getMyParentLink(),
+  ]);
   const { profile } = student;
   const tutorLocale = (siteConfig.tutorLocales as readonly string[]).includes(profile.tutor_locale)
     ? (profile.tutor_locale as TutorLocale)
@@ -37,6 +44,17 @@ export default async function SettingsPage() {
       />
 
       <PlanSection />
+
+      {parentLink ? (
+        <section aria-labelledby="parent-link-title" className="mt-10 rounded-xl border p-5">
+          <h2 id="parent-link-title" className="flex items-center gap-2 text-xl font-bold">
+            <HeartHandshake className="size-5 text-primary" aria-hidden="true" />
+            {tp("settingsTitle")}
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">{tp("cardBody")}</p>
+          <ParentLinkSettings url={parentLink.url} consents={parentLink.consents} />
+        </section>
+      ) : null}
 
       <section aria-labelledby="data-title" className="mt-10 rounded-xl border p-5">
         <h2 id="data-title" className="flex items-center gap-2 text-xl font-bold">

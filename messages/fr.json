@@ -261,7 +261,11 @@
     "schoolTitle": "Ton école",
     "school1": "L'école où tu vas, si tu nous la donnes ou si tu rejoins la classe d'un enseignant. Tu peux aussi dire que ton école n'est pas dans la liste, ou que tu n'es pas dans une école.",
     "school2": "Le ministère de l'Éducation voit seulement combien d'élèves utilisent myKPT dans chaque école, jamais qui ils sont. Les groupes de moins de 5 élèves ne sont jamais affichés.",
-    "school3": "Si tu rejoins la classe d'un enseignant, cet enseignant voit que tu es dans sa classe."
+    "school3": "Si tu rejoins la classe d'un enseignant, cet enseignant voit que tu es dans sa classe.",
+    "parentsTitle": "Tes parents",
+    "parents1": "Chaque élève a un lien privé pour ses parents. Il montre ton temps d'étude, les unités maîtrisées, les tests de départ et les sujets à travailler. Jamais tes échanges, tes notes ni tes réponses.",
+    "parents2": "Ton enseignant peut envoyer le lien à ton parent avec un court résumé de la semaine. Avant de voir quoi que ce soit, le parent confirme qui il est, et nous gardons son nom et la date.",
+    "parents3": "Tu peux remplacer le lien à tout moment dans les Paramètres ; l'ancien ne fonctionne plus immédiatement. Nous ne gardons pas le numéro de téléphone des parents."
   },
   "meta": {
     "description": "Plateforme d'apprentissage IA pour les élèves du secondaire à Maurice, selon le programme national."
@@ -1123,5 +1127,23 @@
     "privateBody": "Vous voyez uniquement les progrès. Les échanges de votre enfant avec le tuteur, ses notes et ses réponses ne sont jamais montrés aux parents ni aux enseignants.",
     "privacyLink": "Comment myKPT utilise les données",
     "languageLabel": "Langue"
+  },
+  "parentLink": {
+    "cardTitle": "Ce que voient mes parents",
+    "settingsTitle": "Lien pour les parents",
+    "cardBody": "Tes parents voient ton temps d'étude, les unités maîtrisées et les sujets à travailler. Jamais tes échanges avec le tuteur.",
+    "send": "Envoyer à mon parent sur WhatsApp",
+    "message": "Bonjour ! Voici ma page myKPT privée. Elle montre mon temps d'étude et mes progrès (jamais mes échanges) : {link}",
+    "copy": "Copier le lien",
+    "copied": "Copié",
+    "connectedTitle": "Parents connectés",
+    "noneConnected": "Aucun parent ne s'est encore connecté.",
+    "connectedLine": "{name}, depuis le {date}",
+    "replace": "Remplacer le lien",
+    "replaceTitle": "Remplacer ton lien pour les parents ?",
+    "replaceBody": "L'ancien lien ne fonctionne plus immédiatement. Envoie le nouveau à ton parent ; il confirmera son nom à nouveau.",
+    "keep": "Garder ce lien",
+    "replaceHint": "Remplace-le si le lien est arrivé à la mauvaise personne.",
+    "replaceFailed": "Le lien n'a pas été remplacé. Réessaie."
   }
 }

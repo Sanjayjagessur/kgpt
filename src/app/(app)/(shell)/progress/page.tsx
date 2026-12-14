@@ -7,6 +7,7 @@ import { SubjectArt } from "@/components/common/subject-art";
 import { ProgressBar } from "@/components/learning/progress-bar";
 import { formatDuration } from "@/components/progress/duration";
 import { StudyChart } from "@/components/progress/study-chart";
+import { ParentLinkCard } from "@/components/family/parent-link-card";
 import { subjectStyle } from "@/config/subjects";
 import { revisionHref } from "@/lib/revision";
 import { isoDay } from "@/lib/streak";
@@ -66,6 +67,10 @@ export default async function ProgressPage() {
           ))}
         </dl>
       </section>
+
+      <div className="mt-6">
+        <ParentLinkCard />
+      </div>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section aria-labelledby="time-title" className="min-w-0">

@@ -261,7 +261,11 @@
     "schoolTitle": "Your school",
     "school1": "The school you go to, if you tell us or join a teacher's class. You can also say your school isn't listed, or that you're not at a school.",
     "school2": "The Ministry of Education sees only how many students use myKPT at each school, never who they are. Groups of fewer than 5 students are never shown.",
-    "school3": "If you join a teacher's class, that teacher sees that you are in their class."
+    "school3": "If you join a teacher's class, that teacher sees that you are in their class.",
+    "parentsTitle": "Your parents",
+    "parents1": "Every student has a private parent link. It shows your study time, units mastered, starting checks and topics to work on. Never your chats, notes or answers.",
+    "parents2": "Your teacher can send your parent the link and a short weekly summary. Before seeing anything, a parent confirms who they are, and we keep their name and the date.",
+    "parents3": "You can replace the link at any time in Settings; the old one stops working at once. We don't keep parents' phone numbers."
   },
   "meta": {
     "description": "AI learning platform for Mauritian secondary students, following the national curriculum."
@@ -1123,5 +1127,23 @@
     "privateBody": "You see progress only. Your child's conversations with the tutor, notes and answers are never shown to parents or teachers.",
     "privacyLink": "How myKPT uses data",
     "languageLabel": "Language"
+  },
+  "parentLink": {
+    "cardTitle": "My parent's view",
+    "settingsTitle": "Parent link",
+    "cardBody": "Your parent sees your study time, units mastered and topics to work on. Never your chats.",
+    "send": "Send to my parent on WhatsApp",
+    "message": "Hi! This is my private myKPT page. It shows my study time and progress (never my chats): {link}",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "connectedTitle": "Parents connected",
+    "noneConnected": "No parent has connected yet.",
+    "connectedLine": "{name}, since {date}",
+    "replace": "Replace link",
+    "replaceTitle": "Replace your parent link?",
+    "replaceBody": "The old link stops working at once. Send the new one to your parent; they confirm their name again.",
+    "keep": "Keep this link",
+    "replaceHint": "Replace it if the link reached the wrong person.",
+    "replaceFailed": "The link wasn't replaced. Try again."
   }
 }

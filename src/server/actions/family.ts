@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -42,4 +43,17 @@ export async function confirmParent(_prev: ConfirmState, formData: FormData): Pr
     maxAge: 60 * 60 * 24 * 400,
   });
   redirect(`/family/${parsed.data.token}`);
+}
+
+/** The student replaces their parent link; the old one stops working at once. */
+export async function replaceParentLink(): Promise<{ ok: boolean }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("replace_parent_link");
+  if (error) {
+    console.error("parent link replace failed", error.message);
+    return { ok: false };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/progress");
+  return { ok: true };
 }

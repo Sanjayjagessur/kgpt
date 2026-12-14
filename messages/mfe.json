@@ -261,7 +261,11 @@
     "schoolTitle": "To lekol",
     "school1": "Lekol kot to ale, si to dir nou ouswa si to rant dan klas enn profeser. To kapav osi dir ki to lekol pa lor lalis, ouswa ki to pa dan enn lekol.",
     "school2": "Minister Ledikasion trouv zis konbien zelev servi myKPT dan sak lekol, zame kisannla zot ete. Nou zame montre bann group ki ena mwins ki 5 zelev.",
-    "school3": "Si to rant dan klas enn profeser, sa profeser-la trouv ki to dan so klas."
+    "school3": "Si to rant dan klas enn profeser, sa profeser-la trouv ki to dan so klas.",
+    "parentsTitle": "To paran",
+    "parents1": "Sak elev ena enn lien prive pou so paran. Li montre to letan etidie, bann inite metrize, bann test depar ek bann size pou travay. Zame to bann diskision, not ouswa repons.",
+    "parents2": "To profeser kapav avoy to paran lien-la ek enn ti rezime pou semenn. Avan trouv nimport kwa, paran-la konfirm kisannla li ete, ek nou gard so nom ek dat.",
+    "parents3": "To kapav ranplas lien-la nimport kan dan Paramet; ansien lien-la aret marse tousuit. Nou pa gard nimero telefonn bann paran."
   },
   "meta": {
     "description": "Platform aprantisaz IA pou bann elev segonder Moris, swiv kourikoulom nasional."
@@ -1123,5 +1127,23 @@
     "privateBody": "Ou trouv zis progre. Bann diskision ou zanfan ar tuter la, so bann not ek so bann repons pa zame montre bann paran ni bann profeser.",
     "privacyLink": "Kouma myKPT servi done",
     "languageLabel": "Lang"
+  },
+  "parentLink": {
+    "cardTitle": "Seki mo paran trouve",
+    "settingsTitle": "Lien pou paran",
+    "cardBody": "To paran trouv to letan etidie, bann inite metrize ek bann size pou travay. Zame to bann diskision.",
+    "send": "Avoy mo paran lor WhatsApp",
+    "message": "Bonzour! Sa li mo paz myKPT prive. Li montre mo letan etidie ek mo progre (zame mo bann diskision): {link}",
+    "copy": "Kopie lien",
+    "copied": "Kopie",
+    "connectedTitle": "Paran konekte",
+    "noneConnected": "Okenn paran pa ankor konekte.",
+    "connectedLine": "{name}, depi {date}",
+    "replace": "Ranplas lien",
+    "replaceTitle": "Ranplas to lien pou paran?",
+    "replaceBody": "Ansien lien-la aret marse tousuit. Avoy nouvo lien-la to paran; li pou konfirm so nom ankor enn fwa.",
+    "keep": "Gard sa lien-la",
+    "replaceHint": "Ranplas li si lien-la inn al ar move dimounn.",
+    "replaceFailed": "Lien-la pa finn ranplase. Reesey."
   }
 }
