@@ -818,6 +818,8 @@
     "cardsDetail": "Bann kart pou revoir zordi: enn tigit minit aster fer twa gagn plizier ler avan lekzamen.",
     "lessonTitle": "Fini: {title}",
     "lessonStartTitle": "Koumanse: {title}",
+    "practiceTitle": "To profeser finn donn twa enn pratik: {unit}",
+    "practiceDetail": "{subject} · Ti kwiz",
     "weakTitle": "Pratik to pwin feb: {title}",
     "weakQuiz": "{subject} · quiz {score}% le {date}",
     "weakNoQuiz": "{subject} · koumanse me pa ankor metrize",

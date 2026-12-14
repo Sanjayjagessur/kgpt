@@ -818,6 +818,8 @@
     "cardsDetail": "Cards that are due today, a few minutes now saves hours before the exam.",
     "lessonTitle": "Finish: {title}",
     "lessonStartTitle": "Start: {title}",
+    "practiceTitle": "Your teacher set you practice: {unit}",
+    "practiceDetail": "{subject} · Short quiz",
     "weakTitle": "Practise your weak spot: {title}",
     "weakQuiz": "{subject} · quiz {score}% on {date}",
     "weakNoQuiz": "{subject} · started but not mastered yet",

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Layers3, Sparkles, Target } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Layers3, Sparkles, Target } from "lucide-react";
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { subjectStyle } from "@/config/subjects";
@@ -19,8 +19,9 @@ type Step = {
 const MINUTES = { perCard: 0.5, lesson: 12, quiz: 7 };
 
 /**
- * The Today plan: one clear first step, then up to two more. Steps come only
- * from the student's own data (due cards, lesson in progress, weakest unit).
+ * The Today plan: one clear first step, then the rest. Steps come only from the
+ * student's own data (practice a teacher set, due cards, lesson in progress,
+ * weakest unit). Teacher-set practice always comes first.
  */
 export async function TodayPlan({ plan }: { plan: Plan }) {
   const t = await getTranslations("today");
@@ -29,6 +30,17 @@ export async function TodayPlan({ plan }: { plan: Plan }) {
   const format = await getFormatter();
 
   const steps: Step[] = [];
+  for (const p of plan.practice) {
+    steps.push({
+      key: `practice-${p.unitId}`,
+      href: `/revision/${p.subjectId}/${p.unitId}/quiz`,
+      icon: ClipboardCheck,
+      title: t("practiceTitle", { unit: localized(p.unitTitle, locale) }),
+      detail: t("practiceDetail", { subject: ts(p.subjectId) }),
+      minutes: MINUTES.quiz,
+      style: subjectStyle(p.subjectId),
+    });
+  }
   if (plan.dueCards > 0) {
     steps.push({
       key: "cards",

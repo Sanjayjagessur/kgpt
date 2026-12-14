@@ -818,6 +818,8 @@
     "cardsDetail": "Les cartes à revoir aujourd'hui : quelques minutes maintenant font gagner des heures avant l'examen.",
     "lessonTitle": "Terminer : {title}",
     "lessonStartTitle": "Commencer : {title}",
+    "practiceTitle": "Ton professeur t'a donné un exercice : {unit}",
+    "practiceDetail": "{subject} · Petit quiz",
     "weakTitle": "Travaille ton point faible : {title}",
     "weakQuiz": "{subject} · quiz {score} % le {date}",
     "weakNoQuiz": "{subject} · commencé mais pas encore maîtrisé",
