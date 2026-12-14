@@ -1084,5 +1084,44 @@
       "choose": "Choisis ton école, ou l'une des deux autres réponses.",
       "save": "Ta réponse n'a pas été enregistrée. Vérifie ta connexion et réessaie."
     }
+  },
+  "family": {
+    "metaTitle": "Suivi des progrès",
+    "invalidTitle": "Ce lien ne fonctionne plus",
+    "invalidBody": "Demandez le nouveau lien à votre enfant ou à son enseignant.",
+    "confirmTitle": "Voir les progrès de {name}",
+    "confirmTitleNoName": "Voir les progrès de cet élève",
+    "confirmIntro": "{app} aide les élèves du secondaire à Maurice à apprendre à leur rythme. Confirmez une seule fois qui vous êtes, puis cette page affiche les progrès de votre enfant. Ses échanges avec le tuteur restent privés.",
+    "nameLabel": "Votre nom",
+    "confirmLabel": "Je suis le parent ou le tuteur légal de {name}",
+    "confirmLabelNoName": "Je suis le parent ou le tuteur légal de cet élève",
+    "submit": "Voir les progrès",
+    "error": {
+      "name": "Saisissez votre nom (80 caractères maximum).",
+      "confirm": "Cochez la case pour confirmer que vous êtes le parent ou le tuteur légal.",
+      "link": "Ce lien ne fonctionne plus. Demandez le nouveau lien.",
+      "save": "Un problème est survenu. Réessayez dans un instant."
+    },
+    "reportTitle": "Les progrès de {name}",
+    "reportTitleNoName": "Suivi des progrès",
+    "grade": "Grade {grade}",
+    "madeOn": "Mis à jour le {date}",
+    "weekTitle": "Cette semaine",
+    "studyTime": "Temps d'étude, 7 derniers jours",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "minutes": "{minutes} min",
+    "streakLabel": "Jours d'affilée",
+    "streakValue": "{count, plural, =0 {Pas encore} one {# jour} other {# jours}}",
+    "unitsTitle": "Unités maîtrisées",
+    "unitsValue": "{mastered} sur {total}",
+    "checksTitle": "Tests de départ",
+    "checksIntro": "Avant chaque unité, un court test repère ce que votre enfant sait déjà.",
+    "checkLine": "savait déjà {known} leçons sur {total}",
+    "workOnTitle": "Sujets à travailler",
+    "nothingYet": "Rien pour l'instant",
+    "privateTitle": "Les échanges restent privés",
+    "privateBody": "Vous voyez uniquement les progrès. Les échanges de votre enfant avec le tuteur, ses notes et ses réponses ne sont jamais montrés aux parents ni aux enseignants.",
+    "privacyLink": "Comment myKPT utilise les données",
+    "languageLabel": "Langue"
   }
 }

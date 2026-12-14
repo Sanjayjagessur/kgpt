@@ -1084,5 +1084,44 @@
       "choose": "Swazir to lekol, ouswa enn lot repons.",
       "save": "To repons pa finn anrezistre. Get to koneksion ek esey ankor."
     }
+  },
+  "family": {
+    "metaTitle": "Rapor progre",
+    "invalidTitle": "Sa lien-la pa marse aster",
+    "invalidBody": "Demann ou zanfan ouswa so profeser pou avoy ou nouvo lien-la.",
+    "confirmTitle": "Get progre {name}",
+    "confirmTitleNoName": "Get progre sa elev-la",
+    "confirmIntro": "{app} ed bann elev segonder Moris aprann dapre zot pas. Konfirm kisannla ou ete enn sel fwa, apre sa paz-la montre progre ou zanfan. So bann diskision ar tuter la res prive.",
+    "nameLabel": "Ou nom",
+    "confirmLabel": "Mo paran ouswa gardien {name}",
+    "confirmLabelNoName": "Mo paran ouswa gardien sa elev-la",
+    "submit": "Montre progre",
+    "error": {
+      "name": "Ekrir ou nom (maximum 80 karakter).",
+      "confirm": "Tik lakaz-la pou konfirm ki ou paran ouswa gardien.",
+      "link": "Sa lien-la pa marse aster. Demann nouvo lien-la.",
+      "save": "Ena enn problem. Reesey dan enn ti moman."
+    },
+    "reportTitle": "Progre {name}",
+    "reportTitleNoName": "Rapor progre",
+    "grade": "Grade {grade}",
+    "madeOn": "Mizazour {date}",
+    "weekTitle": "Sa semenn-la",
+    "studyTime": "Letan etidie, 7 dernie zour",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "minutes": "{minutes} min",
+    "streakLabel": "Zour swivi",
+    "streakValue": "{count, plural, =0 {Pa ankor} one {# zour} other {# zour}}",
+    "unitsTitle": "Inite metrize",
+    "unitsValue": "{mastered} lor {total}",
+    "checksTitle": "Test depar",
+    "checksIntro": "Avan sak inite, enn ti test trouv seki ou zanfan deza konn.",
+    "checkLine": "ti deza konn {known} leson lor {total}",
+    "workOnTitle": "Size pou travay",
+    "nothingYet": "Narien ankor",
+    "privateTitle": "Bann diskision res prive",
+    "privateBody": "Ou trouv zis progre. Bann diskision ou zanfan ar tuter la, so bann not ek so bann repons pa zame montre bann paran ni bann profeser.",
+    "privacyLink": "Kouma myKPT servi done",
+    "languageLabel": "Lang"
   }
 }

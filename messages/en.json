@@ -1084,5 +1084,44 @@
       "choose": "Choose your school, or one of the two other answers.",
       "save": "Your answer wasn't saved. Check your connection and try again."
     }
+  },
+  "family": {
+    "metaTitle": "Progress report",
+    "invalidTitle": "This link doesn't work any more",
+    "invalidBody": "Ask your child, or their teacher, to send you the new link.",
+    "confirmTitle": "See {name}'s progress",
+    "confirmTitleNoName": "See this student's progress",
+    "confirmIntro": "{app} helps secondary students in Mauritius learn at their own pace. Confirm who you are once, then this page shows your child's progress. Their tutor chats stay private.",
+    "nameLabel": "Your name",
+    "confirmLabel": "I am {name}'s parent or guardian",
+    "confirmLabelNoName": "I am this student's parent or guardian",
+    "submit": "Show progress",
+    "error": {
+      "name": "Type your name (up to 80 characters).",
+      "confirm": "Tick the box to confirm you are the parent or guardian.",
+      "link": "This link doesn't work any more. Ask for the new one.",
+      "save": "Something went wrong. Try again in a moment."
+    },
+    "reportTitle": "{name}'s progress",
+    "reportTitleNoName": "Progress report",
+    "grade": "Grade {grade}",
+    "madeOn": "Updated {date}",
+    "weekTitle": "This week",
+    "studyTime": "Time studied, last 7 days",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "minutes": "{minutes} min",
+    "streakLabel": "Study streak",
+    "streakValue": "{count, plural, =0 {None yet} one {# day} other {# days}}",
+    "unitsTitle": "Units mastered",
+    "unitsValue": "{mastered} of {total}",
+    "checksTitle": "Starting checks",
+    "checksIntro": "Before each unit, a short check finds what your child already knows.",
+    "checkLine": "already knew {known} of {total} lessons",
+    "workOnTitle": "Topics to work on",
+    "nothingYet": "Nothing yet",
+    "privateTitle": "Chats stay private",
+    "privateBody": "You see progress only. Your child's conversations with the tutor, notes and answers are never shown to parents or teachers.",
+    "privacyLink": "How myKPT uses data",
+    "languageLabel": "Language"
   }
 }
