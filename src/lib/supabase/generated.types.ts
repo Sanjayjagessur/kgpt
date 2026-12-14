@@ -926,6 +926,7 @@ export type Database = {
           consented_at: string
           id: string
           invite_id: string | null
+          parent_link_id: string | null
           parent_name: string
           student_id: string
           terms_version: string
@@ -935,6 +936,7 @@ export type Database = {
           consented_at?: string
           id?: string
           invite_id?: string | null
+          parent_link_id?: string | null
           parent_name: string
           student_id: string
           terms_version: string
@@ -943,6 +945,7 @@ export type Database = {
           consented_at?: string
           id?: string
           invite_id?: string | null
+          parent_link_id?: string | null
           parent_name?: string
           student_id?: string
           terms_version?: string
@@ -953,6 +956,13 @@ export type Database = {
             columns: ["invite_id"]
             isOneToOne: false
             referencedRelation: "parent_invites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_consents_parent_link_id_fkey"
+            columns: ["parent_link_id"]
+            isOneToOne: false
+            referencedRelation: "parent_links"
             referencedColumns: ["id"]
           },
           {
@@ -993,6 +1003,42 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "parent_invites_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_links: {
+        Row: {
+          created_at: string
+          id: string
+          replaced_at: string | null
+          student_id: string
+          token: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          replaced_at?: string | null
+          student_id: string
+          token: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          replaced_at?: string | null
+          student_id?: string
+          token?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_links_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -1725,6 +1771,13 @@ export type Database = {
         Returns: boolean
       }
       archive_class: { Args: { p_class_id: string }; Returns: undefined }
+      class_parent_status: {
+        Args: { p_class_id: string }
+        Returns: {
+          connected: boolean
+          student_id: string
+        }[]
+      }
       class_roster: {
         Args: { p_class_id: string }
         Returns: {
@@ -1733,6 +1786,14 @@ export type Database = {
           joined_at: string
           student_id: string
         }[]
+      }
+      class_student_report: {
+        Args: { p_class_id: string; p_student_id: string }
+        Returns: Json
+      }
+      confirm_parent: {
+        Args: { p_parent_name: string; p_token: string }
+        Returns: string
       }
       consume_ai_quota: {
         Args: { p_limit?: number; p_window_seconds?: number }
@@ -1790,10 +1851,17 @@ export type Database = {
           teacher_name: string
         }[]
       }
+      my_parent_link: { Args: Record<PropertyKey, never>; Returns: Json }
+      parent_link_state: { Args: { p_token: string }; Returns: Json }
+      parent_report_by_token: {
+        Args: { p_consent_id: string; p_token: string }
+        Returns: Json
+      }
       remove_class_member: {
         Args: { p_class_id: string; p_student_id: string }
         Returns: undefined
       }
+      replace_parent_link: { Args: Record<PropertyKey, never>; Returns: Json }
       search_syllabus: {
         Args: {
           p_grade: number

@@ -194,7 +194,7 @@ test("ministry_insights rejects other periods", async () => {
 test("ministry_insights returns every part, with 168 hour cells", async () => {
   const i = await insights(7);
   expect(Object.keys(i).sort()).toEqual(
-    ["activeStudents", "ai", "hourOfDay", "hours", "period", "recordedSince", "schools", "schoolsUsing", "struggling", "topics", "usdToMur"].sort(),
+    ["activeStudents", "ai", "hourOfDay", "hours", "parentsConnected", "period", "recordedSince", "schools", "schoolsUsing", "struggling", "topics", "usdToMur"].sort(),
   );
   expect(i.hours).toHaveLength(168);
   expect(i.hours.every((h) => h.dow >= 1 && h.dow <= 7 && h.hour >= 0 && h.hour <= 23)).toBe(true);
