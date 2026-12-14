@@ -245,3 +245,62 @@ test("students cannot read or write assignments directly", async () => {
   const { error } = await s.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] });
   expect(error?.message).toContain("not_allowed");
 });
+
+test("practice that went stale can be set again and reaches the student", async () => {
+  const t = await teacher("stale");
+  const s = await user("stale-s");
+  const classId = await classWith(t, [s]);
+  const [u1] = await unitIds("mathematics", 1);
+  expect((await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] })).data).toBe(1);
+  await admin().from("practice_assignments").update({ created_at: daysAgo(15) }).eq("class_id", classId);
+  expect(((await s.client.rpc("my_practice")).data as unknown[]).length).toBe(0);
+
+  const again = await t.client.rpc("assign_practice", { p_class_id: classId, p_unit_id: u1, p_student_ids: [s.id] });
+  expect(again.error).toBeNull();
+  expect(again.data).toBe(1);
+  expect(((await s.client.rpc("my_practice")).data as unknown[]).length).toBe(1);
+  // Still one pending row, not two.
+  const { data } = await admin().from("practice_assignments").select("id").eq("class_id", classId);
+  expect(data).toHaveLength(1);
+});
+
+test("an odd stored attempt does not break the class results", async () => {
+  const t = await teacher("odd");
+  const s = await user("odd-s");
+  const classId = await classWith(t, [s]);
+  const [u1, u2] = await unitIds("mathematics", 2);
+  const good = { question: "Q0", options: ["a", "b", "c", "d"], correctOption: 1, explanation: "why", bankIndex: 0 };
+  expect(
+    (
+      await admin().from("quiz_attempts").insert({
+        user_id: s.id,
+        unit_id: u1,
+        questions: [good, "oops", null],
+        answers: [1, 1, 1],
+        score: 33,
+        completed_at: new Date().toISOString(),
+      })
+    ).error,
+  ).toBeNull();
+  expect(
+    (
+      await admin().from("quiz_attempts").insert({
+        user_id: s.id,
+        unit_id: u2,
+        questions: { not: "an array" },
+        answers: [],
+        score: 0,
+        completed_at: new Date().toISOString(),
+      })
+    ).error,
+  ).toBeNull();
+
+  const { data, error } = await t.client.rpc("class_recent_attempts", { p_class_id: classId });
+  expect(error).toBeNull();
+  const rows = data as Recent[];
+  const odd = rows.find((r) => r.unit_id === u1)!;
+  // Positions are kept, so answers still line up; the good question loses its explanation.
+  expect(odd.questions).toHaveLength(3);
+  expect(odd.questions[0].explanation).toBeUndefined();
+  expect(rows.find((r) => r.unit_id === u2)!.questions).toEqual([]);
+});
