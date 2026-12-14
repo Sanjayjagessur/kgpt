@@ -32,3 +32,5 @@ syllabus/inbox/**/*.pdf
 syllabus/inbox/**/*.txt
 syllabus/inbox/*/*.md
 !syllabus/inbox/_*/*.md
+
+.superpowers/

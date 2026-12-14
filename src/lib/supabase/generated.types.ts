@@ -1046,6 +1046,69 @@ export type Database = {
           },
         ]
       }
+      practice_assignments: {
+        Row: {
+          class_id: string
+          completed_at: string | null
+          created_at: string
+          id: number
+          quiz_attempt_id: number | null
+          score: number | null
+          student_id: string
+          unit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          completed_at?: string | null
+          created_at?: string
+          id?: never
+          quiz_attempt_id?: number | null
+          score?: number | null
+          student_id: string
+          unit_id: string
+        }
+        Update: {
+          class_id?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: never
+          quiz_attempt_id?: number | null
+          score?: number | null
+          student_id?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "practice_assignments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_assignments_quiz_attempt_id_fkey"
+            columns: ["quiz_attempt_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_assignments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_assignments_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -1106,6 +1169,7 @@ export type Database = {
           completed_at: string | null
           created_at: string
           id: number
+          locale: Database["public"]["Enums"]["locale_code"] | null
           questions: NonNullable<Json>
           score: number | null
           unit_id: string
@@ -1117,6 +1181,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: never
+          locale?: Database["public"]["Enums"]["locale_code"] | null
           questions: NonNullable<Json>
           score?: number | null
           unit_id: string
@@ -1127,6 +1192,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           id?: never
+          locale?: Database["public"]["Enums"]["locale_code"] | null
           questions?: NonNullable<Json>
           score?: number | null
           unit_id?: string
@@ -1771,11 +1837,40 @@ export type Database = {
         Returns: boolean
       }
       archive_class: { Args: { p_class_id: string }; Returns: undefined }
+      assign_practice: {
+        Args: { p_class_id: string; p_student_ids: string[]; p_unit_id: string }
+        Returns: number
+      }
       class_parent_status: {
         Args: { p_class_id: string }
         Returns: {
           connected: boolean
           student_id: string
+        }[]
+      }
+      class_practice: {
+        Args: { p_class_id: string }
+        Returns: {
+          completed_at: string
+          created_at: string
+          score: number
+          student_id: string
+          unit_id: string
+        }[]
+      }
+      class_recent_attempts: {
+        Args: { p_class_id: string }
+        Returns: {
+          answers: Json
+          completed_at: string
+          display_name: string
+          locale: string
+          questions: Json
+          score: number
+          source: string
+          student_id: string
+          unit_id: string
+          unit_title: Json
         }[]
       }
       class_roster: {
@@ -1852,6 +1947,13 @@ export type Database = {
         }[]
       }
       my_parent_link: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_practice: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          assigned_at: string
+          unit_id: string
+        }[]
+      }
       parent_link_state: { Args: { p_token: string }; Returns: Json }
       parent_report_by_token: {
         Args: { p_consent_id: string; p_token: string }
