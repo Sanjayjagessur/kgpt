@@ -19,11 +19,15 @@ export type WeakSpot = {
 
 export type NextExam = { id: string; label: string; date: string; daysLeft: number };
 
+/** A unit a teacher set as practice, still to do. */
+export type AssignedPractice = { unitId: string; subjectId: SubjectId; unitTitle: Json };
+
 export type TodayPlan = {
   dueCards: number;
   continueLesson: ContinueLesson | null;
   weakSpot: WeakSpot | null;
   nextExam: NextExam | null;
+  practice: AssignedPractice[];
 };
 
 function daysBetween(fromIso: string, toIso: string) {
@@ -39,7 +43,7 @@ export async function getTodayPlan(student: Enrolled, today: string): Promise<To
   const supabase = await createClient();
   const subjects = new Set<string>(student.subjects);
 
-  const [{ count: dueCards }, continueLesson, { data: mastery }, { data: exams }] = await Promise.all([
+  const [{ count: dueCards }, continueLesson, { data: mastery }, { data: exams }, practice] = await Promise.all([
     supabase.from("flashcards").select("id", { count: "exact", head: true }).eq("user_id", student.id).lte("due_on", today),
     getContinueLesson(student),
     supabase
@@ -57,6 +61,7 @@ export async function getTodayPlan(student: Enrolled, today: string): Promise<To
       .gte("exam_date", today)
       .order("exam_date", { ascending: true })
       .limit(1),
+    getAssignedPractice(student),
   ]);
 
   // Weakest started unit in a current subject, other than the one already in "continue".
@@ -89,5 +94,30 @@ export async function getTodayPlan(student: Enrolled, today: string): Promise<To
     continueLesson,
     weakSpot,
     nextExam: exam ? { id: exam.id, label: exam.label, date: exam.exam_date, daysLeft: daysBetween(today, exam.exam_date) } : null,
+    practice,
   };
+}
+
+/**
+ * Practice a teacher set (pending, from a class the student is still in, set
+ * in the last 14 days), oldest first, limited to the student's current
+ * subjects and grade so every item opens a quiz they can take.
+ */
+async function getAssignedPractice(student: Enrolled): Promise<AssignedPractice[]> {
+  const supabase = await createClient();
+  const { data: rows } = await supabase.rpc("my_practice");
+  if (!rows?.length) return [];
+  const { data: units } = await supabase
+    .from("units")
+    .select("id, subject_id, grade, title")
+    .in("id", rows.map((r) => r.unit_id));
+  const byId = new Map((units ?? []).map((u) => [u.id, u]));
+  const subjects = new Set<string>(student.subjects);
+  const practice: AssignedPractice[] = [];
+  for (const row of rows) {
+    const unit = byId.get(row.unit_id);
+    if (!unit || unit.grade !== student.profile.grade || !subjects.has(unit.subject_id) || !isSubjectId(unit.subject_id)) continue;
+    practice.push({ unitId: unit.id, subjectId: unit.subject_id, unitTitle: unit.title });
+  }
+  return practice;
 }

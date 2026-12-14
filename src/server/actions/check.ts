@@ -65,7 +65,8 @@ export async function startCheck(input: z.input<typeof startSchema>): Promise<St
   const bank = await getUnitCheck(unitId, locale);
   if (!bank) return { ok: false, error: "not_ready" };
 
-  const questions = shuffled(bank.questions);
+  // Each question keeps its place in the bank, so teachers can count the same question across students.
+  const questions = shuffled(bank.questions.map((q, bankIndex) => ({ ...q, bankIndex })));
   const { data, error } = await admin
     .from("check_attempts")
     .insert({ user_id: student.id, unit_id: unitId, locale, questions })

@@ -86,13 +86,15 @@ export async function startQuiz(unitId: string) {
   const student = await requireStudent();
   const unit = await getRevisionUnit(student, unitId);
   if (!unit) return { ok: false as const };
-  const bank = await getQuizBank(unitId, revisionLocale(student, unit.subject_id));
+  const locale = revisionLocale(student, unit.subject_id);
+  const bank = await getQuizBank(unitId, locale);
   if (!bank) return { ok: false as const };
 
-  const questions = shuffled(bank.questions).slice(0, QUIZ_LENGTH);
+  // Each question keeps its place in the bank, so teachers can count the same question across students.
+  const questions = shuffled(bank.questions.map((q, bankIndex) => ({ ...q, bankIndex }))).slice(0, QUIZ_LENGTH);
   const { data, error } = await createAdminClient()
     .from("quiz_attempts")
-    .insert({ user_id: student.id, unit_id: unitId, questions })
+    .insert({ user_id: student.id, unit_id: unitId, locale, questions })
     .select("id")
     .single();
   if (error || !data) return { ok: false as const };

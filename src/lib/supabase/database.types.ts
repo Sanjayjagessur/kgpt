@@ -19,6 +19,8 @@ export type ChatRole = Enums["chat_role"];
 export type BookmarkKind = Enums["bookmark_kind"];
 export type SubscriptionStatus = Enums["subscription_status"];
 export type BillingPlan = Enums["billing_plan"];
+export type UserRole = Enums["user_role"];
+export type ApplicationStatus = Enums["application_status"];
 
 export type ProfileRow = Row<"profiles">;
 export type UnitRow = Row<"units">;
@@ -31,6 +33,9 @@ export type ExamQuestionRow = Row<"exam_questions">;
 export type SubscriptionRow = Row<"subscriptions">;
 export type UnitCheckRow = Row<"unit_checks">;
 export type CheckAttemptRow = Row<"check_attempts">;
+export type SchoolRow = Row<"schools">;
+export type ClassRow = Row<"classes">;
+export type TeacherApplicationRow = Row<"teacher_applications">;
 
 /** Localised text stored as jsonb: {"en": "...", "fr": "...", "mfe": "..."}. */
 export type Localized = Partial<Record<LocaleCode, string>>;

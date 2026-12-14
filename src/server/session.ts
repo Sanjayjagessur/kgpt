@@ -6,6 +6,7 @@ import { isSubjectId, type SubjectId } from "@/config/subjects";
 import type { ProfileRow } from "@/lib/supabase/database.types";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { schoolPickerEnabled } from "@/server/school-picker";
 
 export type Student = {
   id: string;
@@ -39,5 +40,9 @@ export async function requireStudent(): Promise<Student & { profile: { grade: nu
   const student = await getStudent();
   if (!student) redirect("/sign-in");
   if (!student.profile.onboarded_at || student.profile.grade == null) redirect("/onboarding");
+  // Asked once, no skip: students who haven't answered go to the school question first.
+  if (schoolPickerEnabled() && student.profile.role === "student" && student.profile.school_status == null) {
+    redirect("/school");
+  }
   return student as Student & { profile: { grade: number } };
 }

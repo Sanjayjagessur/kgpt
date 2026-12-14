@@ -9,10 +9,12 @@ import { ReefLine } from "@/components/common/reef-line";
 import { Breadcrumbs } from "@/components/learning/breadcrumbs";
 import { LessonChecks } from "@/components/learning/lesson-checks";
 import { LessonPreparing } from "@/components/learning/lesson-preparing";
+import { ListenButton } from "@/components/common/listen-button";
 import { BookmarkButton } from "@/components/notes/bookmark-button";
 import { WorkedExample } from "@/components/learning/worked-example";
 import { subjectStyle } from "@/config/subjects";
 import { contentLocale, LessonContentSchema, type LessonContent } from "@/lib/lesson-content";
+import { isSpeechLocale, lessonSpeech } from "@/lib/speech";
 import { localized } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { getLessonProgress, getUnitWithLessons } from "@/server/learning";
@@ -64,6 +66,10 @@ export default async function LessonPage(props: Props) {
   // Record the visit after the response is sent.
   after(() => recordLessonView(student.id, lesson.id));
 
+  // The summary headings are read in the lesson's language, which may not be the app's.
+  const tl = await getTranslations({ locale: lang, namespace: "learn" });
+  const speech = content ? lessonSpeech(content, lang, { keyPoints: tl("keyPoints"), keyTerms: tl("keyTerms") }) : [];
+
   const objectives = Array.isArray(lesson.objectives) ? lesson.objectives.map(String) : [];
 
   return (
@@ -86,7 +92,10 @@ export default async function LessonPage(props: Props) {
         </h1>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <ReefLine className="text-subject" />
-          <BookmarkButton kind="lesson" refId={lesson.id} initial={bookmarked} />
+          <div className="flex flex-wrap items-center gap-2">
+            {isSpeechLocale(lang) && <ListenButton chunks={speech} locale={lang} />}
+            <BookmarkButton kind="lesson" refId={lesson.id} initial={bookmarked} />
+          </div>
         </div>
         {objectives.length > 0 && (
           <div className="bg-subject-tint mt-6 rounded-xl p-4 sm:p-5">

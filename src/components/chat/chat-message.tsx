@@ -1,10 +1,11 @@
 "use client";
 
 import { Check, Copy, FileText, NotebookPen, Sparkles, WandSparkles } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { memo, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { memo, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { LogoMark } from "@/components/common/logo";
+import { ListenButton } from "@/components/common/listen-button";
 import { Markdown } from "@/components/common/markdown";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { stripCalloutMarkers } from "@/lib/callouts";
 import type { UiMessage } from "@/lib/chat";
+import { replyLocale, replySpeech } from "@/lib/speech";
 import { TutorAnswer } from "./tutor-answer";
 import { saveMessageToNotes } from "@/server/actions/chat";
 
@@ -78,6 +80,11 @@ export const ChatMessage = memo(function ChatMessage({ message, streaming, onFol
 
 function MessageActions({ message, onFollowUp }: { message: UiMessage; onFollowUp?: (kind: FollowUp) => void }) {
   const t = useTranslations("chat");
+  const uiLocale = useLocale();
+  const speech = useMemo(() => {
+    const locale = replyLocale(message.content, uiLocale);
+    return locale && { locale, chunks: replySpeech(message.content, locale) };
+  }, [message.content, uiLocale]);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -102,6 +109,7 @@ function MessageActions({ message, onFollowUp }: { message: UiMessage; onFollowU
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1">
+      {speech && <ListenButton chunks={speech.chunks} locale={speech.locale} compact />}
       <Button variant="ghost" size="sm" onClick={copy} className="text-muted-foreground">
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         {copied ? t("copied") : t("copy")}

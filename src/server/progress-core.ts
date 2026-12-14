@@ -14,6 +14,11 @@ const MASTERY_SCORE = 80;
 export async function recordLessonView(userId: string, lessonId: string) {
   const admin = createAdminClient();
   const now = new Date().toISOString();
+  // One row per opening, for the Ministry's busiest-hours and topics. Never blocks progress.
+  const { error: viewError } = await admin
+    .from("lesson_views")
+    .insert({ user_id: userId, lesson_id: lessonId, viewed_at: now });
+  if (viewError) console.error("lesson view log failed", viewError.message);
   const { data: existing } = await admin
     .from("lesson_progress")
     .select("status")

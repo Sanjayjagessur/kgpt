@@ -13,6 +13,7 @@ import {
   type PartMark,
 } from "@/lib/mock-exam";
 import { anthropic } from "./client";
+import { trackAiCall } from "./usage-log";
 import { MODELS } from "./models";
 import { MOCK_MARK_SYSTEM, mockMarkPrompt, type MarkItem } from "./prompts/mock-exam";
 
@@ -54,29 +55,31 @@ async function markGroup(
   images: Anthropic.ContentBlockParam[],
 ): Promise<Map<string, Mark>> {
   const started = Date.now();
-  const response = await anthropic()
-    .messages.stream({
-      model: MODELS.main,
-      max_tokens: 16000,
-      system: [{ type: "text", text: MOCK_MARK_SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: "medium", format: zodOutputFormat(MarkSchema) },
-      messages: [
-        {
-          role: "user",
-          content: [
-            ...images,
-            {
-              type: "text",
-              text: mockMarkPrompt(
-                entries.map((e) => e.item),
-                mode,
-              ),
-            },
-          ],
-        },
-      ],
-    })
-    .finalMessage();
+  const response = await trackAiCall("mock_marking", MODELS.main, () =>
+    anthropic()
+      .messages.stream({
+        model: MODELS.main,
+        max_tokens: 16000,
+        system: [{ type: "text", text: MOCK_MARK_SYSTEM, cache_control: { type: "ephemeral" } }],
+        output_config: { effort: "medium", format: zodOutputFormat(MarkSchema) },
+        messages: [
+          {
+            role: "user",
+            content: [
+              ...images,
+              {
+                type: "text",
+                text: mockMarkPrompt(
+                  entries.map((e) => e.item),
+                  mode,
+                ),
+              },
+            ],
+          },
+        ],
+      })
+      .finalMessage(),
+  );
   console.info(
     `mock marking: ${entries.length} parts, ${Math.round((Date.now() - started) / 1000)}s, in ${response.usage.input_tokens}, out ${response.usage.output_tokens}`,
   );

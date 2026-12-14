@@ -163,3 +163,19 @@ test("mastering a unit shows the celebration once", async ({ page }) => {
   await expect(page.getByText("Lesson complete").or(page.getByRole("heading", { name: "Check your understanding" })).first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("opening a lesson adds a lesson_views row each time", async ({ page }) => {
+  const views = async () => {
+    const { count, error } = await adminClient()!
+      .from("lesson_views")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", student!.id);
+    expect(error).toBeNull();
+    return count;
+  };
+  await page.goto(LESSON_URL);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sets and Venn diagrams");
+  await expect.poll(views, { timeout: 15_000 }).toBe(1);
+  await page.reload();
+  await expect.poll(views, { timeout: 15_000 }).toBe(2);
+});

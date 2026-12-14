@@ -45,3 +45,36 @@ export async function passStartingCheck(
     });
   if (error) throw error;
 }
+
+export type TestRole = "student" | "teacher" | "ministry_admin";
+
+/** Throwaway user with the given role (set with the service role; roles are never browser-writable). */
+export async function createTestUser(tag: string, role: TestRole = "student") {
+  const user = await createTestStudent(tag);
+  if (!user) return null;
+  if (role !== "student") {
+    const { error } = await adminClient()!
+      .from("profiles")
+      .update({ role })
+      .eq("id", user.id);
+    if (error) {
+      await deleteTestStudent(user.id);
+      throw error;
+    }
+  }
+  return user;
+}
+
+/** Anon-key client signed in as the given user, so RLS and role checks apply. */
+export async function signedInClient(email: string, password: string) {
+  const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  // Supabase limits sign-ins per IP; wait and retry rather than fail the test.
+  for (let attempt = 0; ; attempt++) {
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (!error) return client;
+    if (error.status !== 429 || attempt >= 10) throw error;
+    await new Promise((r) => setTimeout(r, 30_000));
+  }
+}

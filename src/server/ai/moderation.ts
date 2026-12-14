@@ -5,6 +5,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { createAdminClient } from "@/server/supabase-admin";
 import { anthropic } from "./client";
+import { trackAiCall } from "./usage-log";
 import { MODELS } from "./models";
 import { MODERATION_SYSTEM } from "./prompts/tutor";
 import { localSelfHarmScreen } from "@/lib/safety";
@@ -15,7 +16,14 @@ const ModerationSchema = z.object({
 export type ModerationCategory = z.infer<typeof ModerationSchema>["category"];
 
 /** Categories that stop the tutor from answering a student message normally. */
-const BLOCKING_INPUT = new Set<ModerationCategory>(["self_harm", "sexual", "violence", "hate", "dangerous", "manipulation"]);
+const BLOCKING_INPUT = new Set<ModerationCategory>([
+  "self_harm",
+  "sexual",
+  "violence",
+  "hate",
+  "dangerous",
+  "manipulation",
+]);
 /** Categories that stop a tutor reply from reaching the student. */
 const BLOCKING_OUTPUT = new Set<ModerationCategory>(["sexual", "violence", "hate", "dangerous"]);
 
@@ -36,13 +44,18 @@ export async function moderate(text: string, images: Anthropic.ImageBlockParam[]
       ...images,
       { type: "text", text: `<text>\n${text.slice(0, 12000)}\n</text>` },
     ];
-    const response = await anthropic().messages.parse({
-      model: MODELS.fast,
-      max_tokens: 64,
-      system: [{ type: "text", text: MODERATION_SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: { format: zodOutputFormat(ModerationSchema) },
-      messages: [{ role: "user", content }],
-    }, { timeout: MODERATION_TIMEOUT_MS, maxRetries: 1 });
+    const response = await trackAiCall("moderation", MODELS.fast, () =>
+      anthropic().messages.parse(
+        {
+          model: MODELS.fast,
+          max_tokens: 64,
+          system: [{ type: "text", text: MODERATION_SYSTEM, cache_control: { type: "ephemeral" } }],
+          output_config: { format: zodOutputFormat(ModerationSchema) },
+          messages: [{ role: "user", content }],
+        },
+        { timeout: MODERATION_TIMEOUT_MS, maxRetries: 1 },
+      ),
+    );
     return { category: response.parsed_output?.category ?? "ok", failed: false };
   } catch (err) {
     console.error("moderation failed", (err as Error).message);
