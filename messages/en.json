@@ -1104,7 +1104,8 @@
       "name": "Type your name (up to 80 characters).",
       "confirm": "Tick the box to confirm you are the parent or guardian.",
       "link": "This link doesn't work any more. Ask for the new one.",
-      "save": "Something went wrong. Try again in a moment."
+      "save": "Something went wrong. Try again in a moment.",
+      "own": "This is your own link. Send it to your parent: they confirm here with their name."
     },
     "reportTitle": "{name}'s progress",
     "reportTitleNoName": "Progress report",

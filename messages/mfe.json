@@ -1104,7 +1104,8 @@
       "name": "Ekrir ou nom (maximum 80 karakter).",
       "confirm": "Tik lakaz-la pou konfirm ki ou paran ouswa gardien.",
       "link": "Sa lien-la pa marse aster. Demann nouvo lien-la.",
-      "save": "Ena enn problem. Reesey dan enn ti moman."
+      "save": "Ena enn problem. Reesey dan enn ti moman.",
+      "own": "Sa li to prop lien. Avoy li to paran: se li ki konfirm isi avek so nom."
     },
     "reportTitle": "Progre {name}",
     "reportTitleNoName": "Rapor progre",

@@ -277,3 +277,19 @@ test("anon cannot read parent_links", async () => {
   expect(error).toBeNull();
   expect(data).toEqual([]);
 });
+
+test("a teacher cannot pull reports from an ended class", async () => {
+  const t = await teacher("ended");
+  const s = await user("ended-s");
+  const classId = await classWith(t, [s]);
+  expect((await t.client.rpc("archive_class", { p_class_id: classId })).error).toBeNull();
+  const { error } = await t.client.rpc("class_student_report", { p_class_id: classId, p_student_id: s.id });
+  expect(error?.message).toContain("not_allowed");
+});
+
+test("a student cannot confirm as their own parent", async () => {
+  const s = await user("self");
+  const { token } = await myLink(s);
+  const { error } = await s.client.rpc("confirm_parent", { p_token: token, p_parent_name: "Me" });
+  expect(error?.message).toContain("not_allowed");
+});

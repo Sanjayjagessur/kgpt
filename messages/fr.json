@@ -1104,7 +1104,8 @@
       "name": "Saisissez votre nom (80 caractères maximum).",
       "confirm": "Cochez la case pour confirmer que vous êtes le parent ou le tuteur légal.",
       "link": "Ce lien ne fonctionne plus. Demandez le nouveau lien.",
-      "save": "Un problème est survenu. Réessayez dans un instant."
+      "save": "Un problème est survenu. Réessayez dans un instant.",
+      "own": "C'est ton propre lien. Envoie-le à ton parent : c'est lui qui confirme ici avec son nom."
     },
     "reportTitle": "Les progrès de {name}",
     "reportTitleNoName": "Suivi des progrès",

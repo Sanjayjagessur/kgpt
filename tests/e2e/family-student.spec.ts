@@ -51,6 +51,17 @@ test("Progress page shows the parent card with a WhatsApp link holding the famil
   await noViolations(page);
 });
 
+test("a student opening their own link cannot confirm as their parent", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/settings");
+  const path = familyPath((await page.getByRole("link", { name: "Send to my parent on WhatsApp" }).getAttribute("href"))!);
+  await page.goto(path);
+  await page.getByLabel("Your name").fill("Me");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Show progress" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This is your own link" })).toBeVisible();
+});
+
 test("Settings lists a confirmed parent by name", async ({ page }) => {
   await signedIn(page);
   await page.goto("/settings");

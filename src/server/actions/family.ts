@@ -7,7 +7,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { familyCookieName } from "@/server/family";
 
-export type ConfirmState = { error: "name" | "confirm" | "link" | "save" | null };
+export type ConfirmState = { error: "name" | "confirm" | "link" | "own" | "save" | null };
 
 const ConfirmSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
@@ -31,6 +31,7 @@ export async function confirmParent(_prev: ConfirmState, formData: FormData): Pr
   if (error || !data) {
     if (error?.message.includes("invalid_link")) return { error: "link" };
     if (error?.message.includes("invalid_name")) return { error: "name" };
+    if (error?.message.includes("not_allowed")) return { error: "own" };
     console.error("parent confirmation failed", error?.message);
     return { error: "save" };
   }
