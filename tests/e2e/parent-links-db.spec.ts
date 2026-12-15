@@ -158,12 +158,15 @@ test("a new student's report is all zeros", async () => {
   const token = (await myLink(s)).token;
   const { data } = await report(token, await confirm(token));
   const r = data as Record<string, unknown>;
-  expect(r).toMatchObject({ weekSeconds: 0, streakDays: 0, unitsMastered: 0, checks: [], workOn: [] });
+  expect(r).toMatchObject({ weekSeconds: 0, streakDays: 0, unitsMastered: 0, checks: [], workOn: [], focus: [], strengths: [], nextExamOn: null });
   expect(r.unitsTotal as number).toBeGreaterThanOrEqual(0);
   expect(r.madeOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   // Nothing private or identifying beyond the first name and grade.
   expect(Object.keys(r).sort()).toEqual(
-    ["checks", "firstName", "grade", "madeOn", "streakDays", "unitsMastered", "unitsTotal", "weekSeconds", "workOn"].sort(),
+    [
+      "checks", "firstName", "focus", "grade", "madeOn", "nextExamOn", "standing", "streakDays", "strengths",
+      "unitsMastered", "unitsTotal", "weekSeconds", "weekSecondsPrev", "workOn",
+    ].sort(),
   );
 });
 
@@ -179,7 +182,7 @@ test("report counts this week's study and the streak", async () => {
   expect(error).toBeNull();
   const token = (await myLink(s)).token;
   const { data } = await report(token, await confirm(token));
-  expect(data).toMatchObject({ weekSeconds: 900, streakDays: 2 });
+  expect(data).toMatchObject({ weekSeconds: 900, weekSecondsPrev: 999, streakDays: 2 });
 });
 
 test("report lists checks and topics to work on", async () => {
@@ -199,6 +202,13 @@ test("report lists checks and topics to work on", async () => {
     { user_id: s.id, unit_id: u3, level: "mastered", score: 95 },
     { user_id: s.id, unit_id: u4, level: "learning", score: 60 },
   ]);
+  // Topics to work on come from results: 40% then 85% is no longer weak; 60% is fine.
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const quiz = (unit_id: string, score: number, days = 0) => ({ user_id: s.id, unit_id, questions: [], score, completed_at: ago(days) });
+  await adminClient()!
+    .from("quiz_attempts")
+    .insert([quiz(u1, 40), quiz(u2, 20), quiz(u3, 40, 2), quiz(u3, 85), quiz(u4, 60)]);
+  await adminClient()!.from("student_exams").insert({ user_id: s.id, label: "private words", exam_date: "2099-01-01" });
   await adminClient()!.from("check_attempts").insert({
     user_id: s.id,
     unit_id: u1,
@@ -213,7 +223,15 @@ test("report lists checks and topics to work on", async () => {
   const r = data as { unitsMastered: number; unitsTotal: number; workOn: { score: number }[]; checks: { known: number; total: number }[] };
   expect(r.unitsMastered).toBe(1);
   expect(r.unitsTotal).toBeGreaterThanOrEqual(4);
-  expect(r.workOn.map((w) => w.score)).toEqual([20, 40, 60]);
+  expect(r.workOn.map((w) => w.score)).toEqual([20, 40]);
+  expect(JSON.stringify(data)).not.toContain("private words");
+  expect(data).toMatchObject({ nextExamOn: "2099-01-01", standing: [{ subjectId: "mathematics", level: "getting_there", mastered: 1 }] });
+  // The student sees exactly the same topics, strengths and levels as the parent.
+  const mine = await s.client.rpc("my_progress_insights");
+  expect(mine.error).toBeNull();
+  const { standing, focus, strengths } = data as Record<string, unknown>;
+  expect(mine.data).toEqual({ standing, focus, strengths });
+  expect((await anon().rpc("my_progress_insights")).error).not.toBeNull();
   expect(r.checks).toHaveLength(1);
   expect(r.checks[0]).toMatchObject({ known: 1, total: 2 });
 });

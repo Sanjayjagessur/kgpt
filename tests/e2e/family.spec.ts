@@ -77,7 +77,8 @@ test("a second visit goes straight to the report, with nothing private", async (
   await expect(again.getByRole("heading", { name: "This week" })).toBeVisible();
   await expect(again.getByRole("heading", { name: "Chats stay private" })).toBeVisible();
   // A new student: empty sections say so, rather than looking broken.
-  await expect(again.getByText("Nothing yet").first()).toBeVisible();
+  await expect(again.getByRole("heading", { name: "Where your child is" })).toBeVisible();
+  await expect(again.getByText("Nothing stands out yet", { exact: false })).toBeVisible();
   await expect(again.getByText(MARKER)).toHaveCount(0);
   await noViolations(again);
 });

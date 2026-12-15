@@ -2026,6 +2026,7 @@ export type Database = {
         }[];
       };
       my_parent_link: { Args: Record<PropertyKey, never>; Returns: Json };
+      my_progress_insights: { Args: Record<PropertyKey, never>; Returns: Json };
       my_practice: {
         Args: Record<PropertyKey, never>;
         Returns: {

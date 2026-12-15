@@ -263,7 +263,7 @@
     "school2": "The Ministry of Education sees only how many students use myKPT at each school, never who they are. Groups of fewer than 5 students are never shown.",
     "school3": "If you join a teacher's class, that teacher sees that you are in their class and how you are doing in that subject: lessons done, units mastered, check, quiz and mock exam marks, your answers to checks and quizzes, and how long you studied. Never your chats or notes.",
     "parentsTitle": "Your parents",
-    "parents1": "Every student has a private parent link. It shows your study time, units mastered, starting checks and topics to work on. Never your chats, notes or answers.",
+    "parents1": "Every student has a private parent link. It shows your study time, where you are in each subject, units mastered, starting checks, your strongest topics, topics to work on with your quiz, lesson and exam practice percentages, mock exam marks, and the date of your next exam. Never your chats, notes or written answers.",
     "parents2": "Your teacher can send your parent the link and a short weekly summary. Before seeing anything, a parent confirms who they are, and we keep their name and the date.",
     "parents3": "You can replace the link at any time in Settings; the old one stops working at once. We don't keep parents' phone numbers."
   },
@@ -633,19 +633,24 @@
     "chartCaption": "Time studied on each of the last 14 days",
     "day": "Day",
     "timeStudied": "Time studied",
-    "weakTitle": "Areas to work on",
+    "weakTitle": "Work on these first",
     "weakEmpty": "Nothing stands out yet. As you finish lessons, quizzes and exam questions, units that need another look will show up here.",
-    "reason": {
-      "lessons": "Lesson checks {percent}%",
-      "quiz": "Best quiz {percent}%",
-      "exam": "Exam practice {percent}%",
-      "flashcards": "{count, plural, one {# card keeps slipping} other {# cards keep slipping}}"
-    },
-    "reviseCta": "Revise",
-    "subjectsTitle": "By subject",
     "unitsMasteredCount": "{count} mastered",
     "unitsLearningCount": "{count} in progress",
-    "unitsNotStartedCount": "{count} not started"
+    "unitsNotStartedCount": "{count} not started",
+    "whereTitle": "Where you are",
+    "whereIntro": "Based on your latest quizzes, lesson checks, exam practice and mock exams.",
+    "startingHint": "Finish lessons or quizzes in two units of a subject to see your level.",
+    "loadFailed": "We couldn't load this part. Refresh the page to try again.",
+    "weakIntro": "Your weakest topics, with the one to start on at the top.",
+    "strongTitle": "Going well",
+    "strongEmpty": "Your strongest topics will show up here as you finish lessons and quizzes.",
+    "action": {
+      "study": "Study",
+      "revise": "Revise",
+      "cards": "Practise cards",
+      "tutor": "Ask the tutor"
+    }
   },
   "notes": {
     "subtitle": "Your own notes and saved tutor replies, plus the lessons you've bookmarked.",
@@ -1119,22 +1124,57 @@
     "minutes": "{minutes} min",
     "streakLabel": "Study streak",
     "streakValue": "{count, plural, =0 {None yet} one {# day} other {# days}}",
-    "unitsTitle": "Units mastered",
-    "unitsValue": "{mastered} of {total}",
     "checksTitle": "Starting checks",
     "checksIntro": "Before each unit, a short check finds what your child already knows.",
     "checkLine": "already knew {known} of {total} lessons",
     "workOnTitle": "Topics to work on",
     "nothingYet": "Nothing yet",
     "privateTitle": "Chats stay private",
-    "privateBody": "You see progress only. Your child's conversations with the tutor, notes and answers are never shown to parents or teachers.",
+    "privateBody": "You see results only. Your child's conversations with the tutor, notes and written answers are never shown here.",
     "privacyLink": "How myKPT uses data",
-    "languageLabel": "Language"
+    "languageLabel": "Language",
+    "whereTitle": "Where your child is",
+    "whereIntro": "Based on their latest quizzes, lesson checks, exam practice and mock exams.",
+    "startingHint": "Not enough work finished yet to say.",
+    "change": {
+      "more": "{time} more than the week before",
+      "less": "{time} less than the week before",
+      "same": "About the same as the week before"
+    },
+    "nextExam": "Next exam: {date}",
+    "workOnIntro": "The topics that need the most attention, and one way to help with each.",
+    "workOnEmpty": "Nothing stands out yet. Weak topics show up here as your child finishes lessons and quizzes.",
+    "strongTitle": "Going well",
+    "helpLabel": "How you can help:",
+    "help": {
+      "quiz": {
+        "1": "ask your child to explain this topic to you in a few minutes, then take the quiz again.",
+        "2": "suggest reading the topic summary in myKPT before trying the quiz again.",
+        "3": "ask which question was hardest, and suggest asking the tutor about it."
+      },
+      "mock": {
+        "1": "suggest 20 minutes on this topic before the next mock exam.",
+        "2": "look through the marked mock together and ask what went wrong here.",
+        "3": "suggest asking the tutor for three practice questions on this topic."
+      },
+      "exam": {
+        "1": "suggest writing out one exam question in full, then checking it against the mark scheme."
+      },
+      "lessons": {
+        "1": "suggest going through the lesson again. Short sessions on most days work best."
+      },
+      "check": {
+        "1": "this is normal before a topic is studied. Encourage your child to start with the first lesson."
+      },
+      "flashcards": {
+        "1": "test your child on the flashcards for five minutes. Little and often works best."
+      }
+    }
   },
   "parentLink": {
     "cardTitle": "My parent's view",
     "settingsTitle": "Parent link",
-    "cardBody": "Your parent sees your study time, units mastered and topics to work on. Never your chats.",
+    "cardBody": "Your parent sees your study time, where you are in each subject, quiz and mock exam marks, and topics to work on. Never your chats.",
     "send": "Send to my parent on WhatsApp",
     "message": "Hi! This is my private myKPT page. It shows my study time and progress (never my chats): {link}",
     "copy": "Copy link",
@@ -1148,5 +1188,26 @@
     "keep": "Keep this link",
     "replaceHint": "Replace it if the link reached the wrong person.",
     "replaceFailed": "The link wasn't replaced. Try again."
+  },
+  "insights": {
+    "earlierGrade": "from an earlier grade",
+    "level": {
+      "starting": "Just starting",
+      "needs_work": "Needs work",
+      "getting_there": "Getting there",
+      "strong": "Strong"
+    },
+    "reason": {
+      "quiz": "Latest quiz {value}%",
+      "mock": "{value, plural, one {Lost # mark} other {Lost # marks}} in the last mock exam",
+      "exam": "Exam practice {value}%",
+      "lessons": "Lesson checks {value}%",
+      "check": "Starting check showed gaps",
+      "flashcards": "{value, plural, one {# card keeps slipping} other {# cards keep slipping}}"
+    },
+    "mock": "Latest mock exam: {total} out of 100",
+    "mastered": "{mastered} of {units} units mastered",
+    "unitMastered": "Mastered",
+    "percent": "Results so far {percent}%"
   }
 }

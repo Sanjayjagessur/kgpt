@@ -1,11 +1,15 @@
+import type { Insights } from "@/lib/insights";
 import type { Json } from "@/lib/supabase/database.types";
 
 /** The weekly report built by private.parent_report in the database. Progress only, never chats. */
-export type ParentReport = {
+export type ParentReport = Insights & {
   firstName: string | null;
   grade: number | null;
   madeOn: string;
   weekSeconds: number;
+  weekSecondsPrev: number;
+  /** The date only; the exam's name is the student's own words. */
+  nextExamOn: string | null;
   streakDays: number;
   unitsMastered: number;
   unitsTotal: number;

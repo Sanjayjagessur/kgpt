@@ -40,6 +40,14 @@ test("progress shows streaks, study time and weak areas", async ({ page }) => {
     user_id: student!.id,
     unit_id: UNIT,
     questions: [],
+    score: 90,
+    completed_at: new Date(Date.now() - 86_400_000).toISOString(),
+  });
+  // The latest quiz counts, not the best one.
+  await admin.from("quiz_attempts").insert({
+    user_id: student!.id,
+    unit_id: UNIT,
+    questions: [],
     score: 40,
     completed_at: new Date().toISOString(),
   });
@@ -52,8 +60,12 @@ test("progress shows streaks, study time and weak areas", async ({ page }) => {
   await expect(stats).toContainText("5 days");
   await expect(stats).toContainText("1 h 15 min");
 
-  const weak = page.getByRole("region", { name: "Areas to work on" });
-  await expect(weak.getByRole("link", { name: /Numbers and number systems/ })).toContainText("Best quiz 40%");
+  // One topic isn't enough to judge a subject.
+  const where = page.getByRole("region", { name: "Where you are" });
+  await expect(where.getByRole("link", { name: /Mathematics/ })).toContainText("Just starting");
+
+  const weak = page.getByRole("region", { name: "Work on these first" });
+  await expect(weak.getByRole("link", { name: /Numbers and number systems/ })).toContainText("Latest quiz 40%");
   await expect(page.getByRole("table", { name: "Time studied on each of the last 14 days" })).toHaveCount(1);
   await expectNoAxeViolations(page);
 

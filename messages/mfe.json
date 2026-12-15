@@ -263,7 +263,7 @@
     "school2": "Minister Ledikasion trouv zis konbien zelev servi myKPT dan sak lekol, zame kisannla zot ete. Nou zame montre bann group ki ena mwins ki 5 zelev.",
     "school3": "Si to rant dan klas enn profeser, sa profeser-la trouv ki to dan so klas ek kouma to pe avanse dan sa size-la: leson fini, inite metrize, pwin bann tes, quiz ek mock, to bann repons dan tes ek quiz, ek komie letan to finn etidie. Zame to bann diskision ni to bann not.",
     "parentsTitle": "To paran",
-    "parents1": "Sak elev ena enn lien prive pou so paran. Li montre to letan etidie, bann inite metrize, bann test depar ek bann size pou travay. Zame to bann diskision, not ouswa repons.",
+    "parents1": "Sak elev ena enn lien prive pou so paran. Li montre to letan etidie, kot to ete dan sak matier, bann inite metrize, bann test depar, to bann pli bon size, bann size pou travay ar to poursantaz quiz, leson ek pratik legzamin, to bann pwin egzamin blan, ek dat to prosin legzamin. Zame to bann diskision, to bann not ni to bann repons ekrir.",
     "parents2": "To profeser kapav avoy to paran lien-la ek enn ti rezime pou semenn. Avan trouv nimport kwa, paran-la konfirm kisannla li ete, ek nou gard so nom ek dat.",
     "parents3": "To kapav ranplas lien-la nimport kan dan Paramet; ansien lien-la aret marse tousuit. Nou pa gard nimero telefonn bann paran."
   },
@@ -633,19 +633,24 @@
     "chartCaption": "Letan etidie pou sakenn bann 14 dernie zour",
     "day": "Zour",
     "timeStudied": "Letan etidie",
-    "weakTitle": "Pwin pou travay",
+    "weakTitle": "Travay lor sa avan",
     "weakEmpty": "Nanie pa sorti ankor. Kan ou fini bann leson, quiz ek kestion legzamin, bann inite ki bizin revoir pou paret isi.",
-    "reason": {
-      "lessons": "Verifikasion leson {percent}%",
-      "quiz": "Meyer quiz {percent}%",
-      "exam": "Pratik legzamin {percent}%",
-      "flashcards": "{count, plural, one {# kart pe sape ankor} other {# kart pe sape ankor}}"
-    },
-    "reviseCta": "Revize",
-    "subjectsTitle": "Par matier",
     "unitsMasteredCount": "{count} metrize",
     "unitsLearningCount": "{count} pe fer",
-    "unitsNotStartedCount": "{count} pa ankor koumanse"
+    "unitsNotStartedCount": "{count} pa ankor koumanse",
+    "whereTitle": "Kot to ete",
+    "whereIntro": "Dapre to bann dernie quiz, verifikasion leson, pratik legzamin ek egzamin blan.",
+    "startingHint": "Fini bann leson ouswa quiz dan de inite enn matier pou kone to nivo.",
+    "loadFailed": "Sa parti-la pa finn kapav afise. Rafresi paz-la pou reesey.",
+    "weakIntro": "To bann size pli feb, koumans par seki lor lao.",
+    "strongTitle": "Seki pe al bien",
+    "strongEmpty": "To bann pli bon size pou paret isi kan to fini bann leson ek quiz.",
+    "action": {
+      "study": "Etidie",
+      "revise": "Revize",
+      "cards": "Pratik kart",
+      "tutor": "Demann tuter"
+    }
   },
   "notes": {
     "subtitle": "To prop not ek repons tuter ki ou finn gard, plis bann leson dan to signe.",
@@ -1119,22 +1124,57 @@
     "minutes": "{minutes} min",
     "streakLabel": "Zour swivi",
     "streakValue": "{count, plural, =0 {Pa ankor} one {# zour} other {# zour}}",
-    "unitsTitle": "Inite metrize",
-    "unitsValue": "{mastered} lor {total}",
     "checksTitle": "Test depar",
     "checksIntro": "Avan sak inite, enn ti test trouv seki ou zanfan deza konn.",
     "checkLine": "ti deza konn {known} leson lor {total}",
     "workOnTitle": "Size pou travay",
     "nothingYet": "Narien ankor",
     "privateTitle": "Bann diskision res prive",
-    "privateBody": "Ou trouv zis progre. Bann diskision ou zanfan ar tuter la, so bann not ek so bann repons pa zame montre bann paran ni bann profeser.",
+    "privateBody": "Ou trouv zis bann rezilta. Bann diskision ou zanfan ar tuter la, so bann not ek so bann repons ekrir pa zame montre isi.",
     "privacyLink": "Kouma myKPT servi done",
-    "languageLabel": "Lang"
+    "languageLabel": "Lang",
+    "whereTitle": "Kot ou zanfan ete",
+    "whereIntro": "Dapre so bann dernie quiz, verifikasion leson, pratik legzamin ek egzamin blan.",
+    "startingHint": "Pa ankor ena ase travay fini pou kapav dir.",
+    "change": {
+      "more": "{time} plis ki semenn avan",
+      "less": "{time} mwins ki semenn avan",
+      "same": "Apepre parey kouma semenn avan"
+    },
+    "nextExam": "Prosin legzamin: {date}",
+    "workOnIntro": "Bann size ki bizin plis latansion, ek enn fason pou ed ar sakenn.",
+    "workOnEmpty": "Nanie pa sorti ankor. Bann size feb pou paret isi kan ou zanfan fini bann leson ek quiz.",
+    "strongTitle": "Seki pe al bien",
+    "helpLabel": "Kouma ou kapav ede:",
+    "help": {
+      "quiz": {
+        "1": "demann ou zanfan explik ou sa size-la dan de-trwa minit, apre refer quiz-la.",
+        "2": "propoz li lir rezime size-la dan myKPT avan li refer quiz-la.",
+        "3": "demann ki kestion ti pli difisil, ek propoz li demann tuter la."
+      },
+      "mock": {
+        "1": "propoz 20 minit lor sa size-la avan prosin egzamin blan.",
+        "2": "get egzamin blan korize-la ansam ek demann ki pa finn marse isi.",
+        "3": "propoz li demann tuter la trwa kestion pratik lor sa size-la."
+      },
+      "exam": {
+        "1": "propoz li ekrir enn kestion legzamin konple, apre konpar li ar barem."
+      },
+      "lessons": {
+        "1": "propoz li reget leson-la. Ti seans preske toulezour marse pli bien."
+      },
+      "check": {
+        "1": "sa normal avan ki etidie enn size. Ankouraz ou zanfan pou koumans par premie leson."
+      },
+      "flashcards": {
+        "1": "poz ou zanfan kestion lor bann kart pandan sink minit. Enn tigit me souvan marse pli bien."
+      }
+    }
   },
   "parentLink": {
     "cardTitle": "Seki mo paran trouve",
     "settingsTitle": "Lien pou paran",
-    "cardBody": "To paran trouv to letan etidie, bann inite metrize ek bann size pou travay. Zame to bann diskision.",
+    "cardBody": "To paran trouv to letan etidie, kot to ete dan sak matier, to rezilta quiz ek egzamin blan, ek bann size pou travay. Zame to bann diskision.",
     "send": "Avoy mo paran lor WhatsApp",
     "message": "Bonzour! Sa li mo paz myKPT prive. Li montre mo letan etidie ek mo progre (zame mo bann diskision): {link}",
     "copy": "Kopie lien",
@@ -1148,5 +1188,26 @@
     "keep": "Gard sa lien-la",
     "replaceHint": "Ranplas li si lien-la inn al ar move dimounn.",
     "replaceFailed": "Lien-la pa finn ranplase. Reesey."
+  },
+  "insights": {
+    "earlierGrade": "depi enn grade avan",
+    "level": {
+      "starting": "Fek koumanse",
+      "needs_work": "Bizin travay",
+      "getting_there": "Pe avanse",
+      "strong": "Solid"
+    },
+    "reason": {
+      "quiz": "Dernie quiz {value}%",
+      "mock": "{value, plural, one {# pwin perdi} other {# pwin perdi}} dan dernie egzamin blan",
+      "exam": "Pratik legzamin {value}%",
+      "lessons": "Verifikasion leson {value}%",
+      "check": "Test depar montre bann mankman",
+      "flashcards": "{value, plural, one {# kart pe sape ankor} other {# kart pe sape ankor}}"
+    },
+    "mock": "Dernie egzamin blan: {total} lor 100",
+    "mastered": "{mastered} inite metrize lor {units}",
+    "unitMastered": "Metrize",
+    "percent": "Rezilta ziska ler {percent}%"
   }
 }

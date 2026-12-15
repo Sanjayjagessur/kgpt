@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
+import { parseInsights } from "@/lib/insights";
 import type { ParentReport } from "@/lib/parent-report";
 import { createClient } from "@/lib/supabase/server";
 import { familyUrl } from "@/lib/whatsapp";
@@ -12,9 +13,7 @@ export function familyCookieName(token: string): string {
 }
 
 export type FamilyState =
-  | { state: "invalid" }
-  | { state: "confirm"; firstName: string | null }
-  | { state: "report"; report: ParentReport };
+  { state: "invalid" } | { state: "confirm"; firstName: string | null } | { state: "report"; report: ParentReport };
 
 /** What the parent page shows for a link: nothing, the one-time confirmation, or the report. */
 export async function getFamilyState(token: string): Promise<FamilyState> {
@@ -26,7 +25,20 @@ export async function getFamilyState(token: string): Promise<FamilyState> {
   const consentId = (await cookies()).get(familyCookieName(token))?.value;
   if (consentId && /^[0-9a-f-]{36}$/i.test(consentId)) {
     const { data } = await supabase.rpc("parent_report_by_token", { p_token: token, p_consent_id: consentId });
-    if (data) return { state: "report", report: data as unknown as ParentReport };
+    if (data) {
+      const report = data as unknown as ParentReport;
+      // Without usable insights the rest of the report still shows.
+      const insights = parseInsights(data) ?? { standing: [], focus: [], strengths: [] };
+      return {
+        state: "report",
+        report: {
+          ...report,
+          ...insights,
+          weekSecondsPrev: report.weekSecondsPrev ?? 0,
+          nextExamOn: report.nextExamOn ?? null,
+        },
+      };
+    }
   }
   return { state: "confirm", firstName: state.firstName };
 }

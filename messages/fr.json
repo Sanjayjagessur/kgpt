@@ -263,7 +263,7 @@
     "school2": "Le ministère de l'Éducation voit seulement combien d'élèves utilisent myKPT dans chaque école, jamais qui ils sont. Les groupes de moins de 5 élèves ne sont jamais affichés.",
     "school3": "Si tu rejoins la classe d'un enseignant, cet enseignant voit que tu es dans sa classe et comment tu avances dans cette matière : leçons terminées, unités maîtrisées, notes des tests, quiz et examens blancs, tes réponses aux tests et aux quiz, et ton temps d'étude. Jamais tes échanges ni tes notes personnelles.",
     "parentsTitle": "Tes parents",
-    "parents1": "Chaque élève a un lien privé pour ses parents. Il montre ton temps d'étude, les unités maîtrisées, les tests de départ et les sujets à travailler. Jamais tes échanges, tes notes ni tes réponses.",
+    "parents1": "Chaque élève a un lien privé pour ses parents. Il montre ton temps d'étude, où tu en es dans chaque matière, les unités maîtrisées, les tests de départ, tes points forts, les sujets à travailler avec tes pourcentages aux quiz, aux leçons et à l'entraînement à l'examen, tes notes aux examens blancs et la date de ton prochain examen. Jamais tes échanges, tes notes personnelles ni tes réponses rédigées.",
     "parents2": "Ton enseignant peut envoyer le lien à ton parent avec un court résumé de la semaine. Avant de voir quoi que ce soit, le parent confirme qui il est, et nous gardons son nom et la date.",
     "parents3": "Tu peux remplacer le lien à tout moment dans les Paramètres ; l'ancien ne fonctionne plus immédiatement. Nous ne gardons pas le numéro de téléphone des parents."
   },
@@ -633,19 +633,24 @@
     "chartCaption": "Temps d'étude pour chacun des 14 derniers jours",
     "day": "Jour",
     "timeStudied": "Temps d'étude",
-    "weakTitle": "Points à travailler",
+    "weakTitle": "À travailler d'abord",
     "weakEmpty": "Rien ne ressort pour l'instant. Au fil des leçons, quiz et questions d'examen, les unités à revoir apparaîtront ici.",
-    "reason": {
-      "lessons": "Vérifications des leçons {percent} %",
-      "quiz": "Meilleur quiz {percent} %",
-      "exam": "Entraînement à l'examen {percent} %",
-      "flashcards": "{count, plural, one {# carte t'échappe encore} other {# cartes t'échappent encore}}"
-    },
-    "reviseCta": "Réviser",
-    "subjectsTitle": "Par matière",
     "unitsMasteredCount": "{count} maîtrisées",
     "unitsLearningCount": "{count} en cours",
-    "unitsNotStartedCount": "{count} pas commencées"
+    "unitsNotStartedCount": "{count} pas commencées",
+    "whereTitle": "Où tu en es",
+    "whereIntro": "D'après tes derniers quiz, vérifications de leçons, entraînements à l'examen et examens blancs.",
+    "startingHint": "Termine des leçons ou des quiz dans deux unités d'une matière pour voir ton niveau.",
+    "loadFailed": "Cette partie n'a pas pu s'afficher. Actualise la page pour réessayer.",
+    "weakIntro": "Tes sujets les plus fragiles, en commençant par le plus urgent.",
+    "strongTitle": "Ce qui va bien",
+    "strongEmpty": "Tes meilleurs sujets apparaîtront ici au fil des leçons et des quiz.",
+    "action": {
+      "study": "Étudier",
+      "revise": "Réviser",
+      "cards": "Revoir les cartes",
+      "tutor": "Demander au tuteur"
+    }
   },
   "notes": {
     "subtitle": "Tes notes et les réponses du tuteur que tu as gardées, plus les leçons en favori.",
@@ -1119,22 +1124,57 @@
     "minutes": "{minutes} min",
     "streakLabel": "Jours d'affilée",
     "streakValue": "{count, plural, =0 {Pas encore} one {# jour} other {# jours}}",
-    "unitsTitle": "Unités maîtrisées",
-    "unitsValue": "{mastered} sur {total}",
     "checksTitle": "Tests de départ",
     "checksIntro": "Avant chaque unité, un court test repère ce que votre enfant sait déjà.",
     "checkLine": "savait déjà {known} leçons sur {total}",
     "workOnTitle": "Sujets à travailler",
     "nothingYet": "Rien pour l'instant",
     "privateTitle": "Les échanges restent privés",
-    "privateBody": "Vous voyez uniquement les progrès. Les échanges de votre enfant avec le tuteur, ses notes et ses réponses ne sont jamais montrés aux parents ni aux enseignants.",
+    "privateBody": "Vous voyez uniquement les résultats. Les échanges de votre enfant avec le tuteur, ses notes et ses réponses rédigées ne sont jamais montrés ici.",
     "privacyLink": "Comment myKPT utilise les données",
-    "languageLabel": "Langue"
+    "languageLabel": "Langue",
+    "whereTitle": "Où en est votre enfant",
+    "whereIntro": "D'après ses derniers quiz, vérifications de leçons, entraînements à l'examen et examens blancs.",
+    "startingHint": "Pas encore assez de travail terminé pour le dire.",
+    "change": {
+      "more": "{time} de plus que la semaine précédente",
+      "less": "{time} de moins que la semaine précédente",
+      "same": "À peu près comme la semaine précédente"
+    },
+    "nextExam": "Prochain examen : {date}",
+    "workOnIntro": "Les sujets qui demandent le plus d'attention, et une façon d'aider pour chacun.",
+    "workOnEmpty": "Rien ne ressort pour l'instant. Les sujets fragiles apparaîtront ici au fil des leçons et des quiz.",
+    "strongTitle": "Ce qui va bien",
+    "helpLabel": "Comment aider :",
+    "help": {
+      "quiz": {
+        "1": "demandez à votre enfant de vous expliquer ce sujet en quelques minutes, puis de refaire le quiz.",
+        "2": "proposez de lire le résumé du sujet dans myKPT avant de refaire le quiz.",
+        "3": "demandez quelle question était la plus difficile, et proposez d'en parler au tuteur."
+      },
+      "mock": {
+        "1": "proposez 20 minutes sur ce sujet avant le prochain examen blanc.",
+        "2": "regardez ensemble l'examen blanc corrigé et demandez ce qui a posé problème ici.",
+        "3": "proposez de demander au tuteur trois exercices sur ce sujet."
+      },
+      "exam": {
+        "1": "proposez de rédiger une question d'examen en entier, puis de la comparer au barème."
+      },
+      "lessons": {
+        "1": "proposez de reprendre la leçon. De courtes séances presque chaque jour sont les plus efficaces."
+      },
+      "check": {
+        "1": "c'est normal avant d'étudier un sujet. Encouragez votre enfant à commencer par la première leçon."
+      },
+      "flashcards": {
+        "1": "interrogez votre enfant sur les cartes pendant cinq minutes. Peu mais souvent, c'est le plus efficace."
+      }
+    }
   },
   "parentLink": {
     "cardTitle": "Ce que voient mes parents",
     "settingsTitle": "Lien pour les parents",
-    "cardBody": "Tes parents voient ton temps d'étude, les unités maîtrisées et les sujets à travailler. Jamais tes échanges avec le tuteur.",
+    "cardBody": "Tes parents voient ton temps d'étude, où tu en es dans chaque matière, tes résultats aux quiz et aux examens blancs, et les sujets à travailler. Jamais tes échanges avec le tuteur.",
     "send": "Envoyer à mon parent sur WhatsApp",
     "message": "Bonjour ! Voici ma page myKPT privée. Elle montre mon temps d'étude et mes progrès (jamais mes échanges) : {link}",
     "copy": "Copier le lien",
@@ -1148,5 +1188,26 @@
     "keep": "Garder ce lien",
     "replaceHint": "Remplace-le si le lien est arrivé à la mauvaise personne.",
     "replaceFailed": "Le lien n'a pas été remplacé. Réessaie."
+  },
+  "insights": {
+    "earlierGrade": "d'un grade précédent",
+    "level": {
+      "starting": "Au début",
+      "needs_work": "À travailler",
+      "getting_there": "En progrès",
+      "strong": "Solide"
+    },
+    "reason": {
+      "quiz": "Dernier quiz {value} %",
+      "mock": "{value, plural, one {# point perdu} other {# points perdus}} au dernier examen blanc",
+      "exam": "Entraînement à l'examen {value} %",
+      "lessons": "Vérifications des leçons {value} %",
+      "check": "Lacunes au test de départ",
+      "flashcards": "{value, plural, one {# carte à revoir souvent} other {# cartes à revoir souvent}}"
+    },
+    "mock": "Dernier examen blanc : {total} sur 100",
+    "mastered": "{mastered} unités maîtrisées sur {units}",
+    "unitMastered": "Maîtrisée",
+    "percent": "Résultats jusqu'ici {percent} %"
   }
 }
