@@ -348,6 +348,7 @@
     "unitWithTitle": "Unité {number} : {title}"
   },
   "chat": {
+    "helpWithTopic": "Peux-tu m'aider avec ce sujet : {topic} ? J'y ai perdu des points.",
     "untitled": "Nouvelle discussion",
     "newChat": "Nouvelle discussion",
     "searchChats": "Rechercher",
@@ -991,6 +992,7 @@
     "reviseBody": "Les unités où tu as perdu le plus de points.",
     "lostMarks": "{count, plural, one {# point perdu} other {# points perdus}}",
     "reviseLink": "Réviser",
+    "tutorLink": "Demander au tuteur",
     "learnLink": "Leçon",
     "questionsTitle": "Question par question",
     "yourAnswer": "Ta réponse",

@@ -17,7 +17,7 @@ test("each weak topic opens the page that helps with its first reason", () => {
   expect(focusAction(topic("quiz")).href).toBe("/revision/mathematics/u1");
   expect(focusAction(topic("flashcards")).href).toBe("/revision/mathematics/u1/flashcards");
   // Earlier-grade units have no page for this student.
-  expect(focusAction(topic("mock", false)).href).toBe("/chat?subject=mathematics");
+  expect(focusAction(topic("mock", false)).href).toBe("/chat?subject=mathematics&unit=u1");
 });
 
 test("week change ignores small differences and empty weeks", () => {

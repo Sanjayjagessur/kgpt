@@ -8,7 +8,7 @@ import { BeginExam } from "@/components/mock/begin-exam";
 import { ExamSheet } from "@/components/mock/exam-sheet";
 import { MarkProgress } from "@/components/mock/mark-progress";
 import { OptionalTimer } from "@/components/mock/optional-timer";
-import { MockResults } from "@/components/mock/results";
+import { MockResults, type WeakUnitInfo } from "@/components/mock/results";
 import { UploadPages } from "@/components/mock/upload-pages";
 import { WritingWait } from "@/components/mock/writing-wait";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -136,9 +136,10 @@ export default async function MockAttemptPage(props: PageProps<"/revision/[subje
           result={result.data}
           answers={answers.success ? answers.data : {}}
           mode={attempt.mode}
-          units={await unitTitles(
+          units={await weakUnitInfo(
             result.data.weakUnits.map((w) => w.unitId),
             locale,
+            student.profile.grade,
           )}
         />
       );
@@ -198,10 +199,12 @@ function Panel({
 }
 
 /** Unit titles in the student's language, for the "what to revise" links. */
-async function unitTitles(ids: string[], locale: string): Promise<Record<string, string>> {
+async function weakUnitInfo(ids: string[], locale: string, grade: number): Promise<Record<string, WeakUnitInfo>> {
   if (!ids.length) return {};
-  const { data } = await createAdminClient().from("units").select("id, title").in("id", ids);
-  return Object.fromEntries((data ?? []).map((u) => [u.id, localized(u.title, locale)]));
+  const { data } = await createAdminClient().from("units").select("id, title, grade").in("id", ids);
+  return Object.fromEntries(
+    (data ?? []).map((u) => [u.id, { title: localized(u.title, locale), inGrade: u.grade === grade }]),
+  );
 }
 
 /** Paper mode before hand-in: print the paper, an optional timer, then upload the pages. */

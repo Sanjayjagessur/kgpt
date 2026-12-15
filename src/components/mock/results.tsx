@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CircleAlert, Layers } from "lucide-react";
+import { BookOpen, CircleAlert, Layers, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -14,10 +14,13 @@ import {
   type MockPaper,
   type MockResult,
 } from "@/lib/mock-exam";
+import { tutorHref } from "@/lib/insights";
 import { revisionHref } from "@/lib/revision";
 import { cn } from "@/lib/utils";
 
 const letter = (i: number) => String.fromCharCode(65 + i);
+
+export type WeakUnitInfo = { title: string; /** In the student's own grade, so its pages open. */ inGrade: boolean };
 
 /** A marked mock: total and NCE grade, what to revise, then each part with its marks and comment. */
 export function MockResults({
@@ -31,7 +34,7 @@ export function MockResults({
   result: MockResult;
   answers: Record<string, MockAnswer>;
   mode: MockMode;
-  units: Record<string, string>;
+  units: Record<string, WeakUnitInfo>;
 }) {
   const t = useTranslations("mock");
   const [showModel, setShowModel] = useState(false);
@@ -93,25 +96,41 @@ export function MockResults({
             {weak.map((w) => (
               <li key={w.unitId} className="bg-card flex flex-wrap items-center gap-3 rounded-xl p-4 shadow-sm">
                 <span className="min-w-0 flex-1">
-                  <Link href={`/learn/mathematics/${w.unitId}`} className="font-semibold hover:underline">
-                    {units[w.unitId]}
+                  <Link
+                    href={units[w.unitId].inGrade ? `/learn/mathematics/${w.unitId}` : tutorHref("mathematics", w.unitId)}
+                    className="font-semibold hover:underline"
+                  >
+                    {units[w.unitId].title}
                   </Link>
                   <span className="text-muted-foreground block text-xs">{t("lostMarks", { count: w.lost })}</span>
                 </span>
-                <Link
-                  href={`/learn/mathematics/${w.unitId}`}
-                  className="text-primary inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
-                >
-                  <BookOpen className="size-4" aria-hidden="true" />
-                  {t("learnLink")}
-                </Link>
-                <Link
-                  href={revisionHref("mathematics", w.unitId)}
-                  className="text-primary inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
-                >
-                  <Layers className="size-4" aria-hidden="true" />
-                  {t("reviseLink")}
-                </Link>
+                {units[w.unitId].inGrade ? (
+                  <>
+                    <Link
+                      href={`/learn/mathematics/${w.unitId}`}
+                      className="text-primary inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
+                    >
+                      <BookOpen className="size-4" aria-hidden="true" />
+                      {t("learnLink")}
+                    </Link>
+                    <Link
+                      href={revisionHref("mathematics", w.unitId)}
+                      className="text-primary inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
+                    >
+                      <Layers className="size-4" aria-hidden="true" />
+                      {t("reviseLink")}
+                    </Link>
+                  </>
+                ) : (
+                  // Units from earlier grades have no page for this student.
+                  <Link
+                    href={tutorHref("mathematics", w.unitId)}
+                    className="text-primary inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
+                  >
+                    <MessageCircle className="size-4" aria-hidden="true" />
+                    {t("tutorLink")}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

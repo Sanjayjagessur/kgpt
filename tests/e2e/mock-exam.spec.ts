@@ -200,16 +200,20 @@ test.describe("marking and results", () => {
   test("results page shows total, grade and weak units", async ({ page }) => {
     const s = await grade9(page, "results");
     const admin = adminClient()!;
-    const [unit] = await mathsUnitIds(admin);
+    const unitIn = async (grade: number) => {
+      const { data } = await admin.from("units").select("id, title").eq("subject_id", "mathematics").eq("grade", grade).order("position").limit(1).single();
+      return { id: data!.id as string, title: (data!.title as Record<string, string>).en };
+    };
+    const [{ id: unit, title }, earlier] = await Promise.all([unitIn(9), unitIn(8)]);
     const paper = fixturePaper();
+    const result = resultFor(paper, 63, unit);
+    result.weakUnits.push({ unitId: earlier.id, lost: 6 });
     const { attemptId } = await seedMockAttempt(
       admin,
       s.id,
-      { status: "marked", total: 63, grade: 4, result: resultFor(paper, 63, unit), submitted_at: new Date().toISOString() },
+      { status: "marked", total: 63, grade: 4, result, submitted_at: new Date().toISOString() },
       paper,
     );
-    const { data: u } = await admin.from("units").select("title").eq("id", unit).single();
-    const title = (u!.title as Record<string, string>).en;
 
     await page.goto(`/revision/mathematics/mock/${attemptId}`);
     await expect(page.getByTestId("mock-total")).toHaveText("63");
@@ -221,6 +225,15 @@ test.describe("marking and results", () => {
     await page.getByRole("button", { name: "Show model answers" }).click();
     await expect(page.getByText("Fixture model answer: 42").first()).toBeVisible();
     await axe(page, "results");
+
+    // Every link on the list opens: own-grade units have pages, earlier grades go to the tutor with the topic filled in.
+    const revise = page.getByRole("region", { name: "What to revise" });
+    const hrefs = await revise.getByRole("link").evaluateAll((links) => links.map((l) => l.getAttribute("href")!));
+    expect(hrefs).toHaveLength(5);
+    for (const href of hrefs) expect((await page.request.get(href)).status(), href).toBe(200);
+    await revise.getByRole("link", { name: "Ask the tutor" }).click();
+    await expect(page).toHaveURL(new RegExp(`/chat\\?subject=mathematics&unit=${earlier.id}$`));
+    await expect(page.getByRole("textbox").first()).toHaveValue(new RegExp(earlier.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   });
 
   test("marking is idempotent", async ({ page, isMobile }) => {

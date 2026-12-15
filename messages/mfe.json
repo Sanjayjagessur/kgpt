@@ -348,6 +348,7 @@
     "unitWithTitle": "Inite {number}: {title}"
   },
   "chat": {
+    "helpWithTopic": "To kapav ed mwa ar {topic}? Mo finn perdi pwin ladan.",
     "untitled": "Nouvo diskisyon",
     "newChat": "Nouvo diskisyon",
     "searchChats": "Rod diskisyon",
@@ -991,6 +992,7 @@
     "reviseBody": "Bann inite kot to finn perdi plis pwin.",
     "lostMarks": "{count, plural, one {# pwin perdi} other {# pwin perdi}}",
     "reviseLink": "Revize",
+    "tutorLink": "Demann tuter",
     "learnLink": "Leson",
     "questionsTitle": "Kestion par kestion",
     "yourAnswer": "To repons",

@@ -59,9 +59,14 @@ export function parseInsights(data: unknown): Insights | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** Opens the tutor with a first question about this topic ready to send. */
+export function tutorHref(subjectId: string, unitId: string): string {
+  return `/chat?subject=${subjectId}&unit=${unitId}`;
+}
+
 /** The one next step for a weak topic, from its first reason. Earlier-grade topics have no unit page, so they go to the tutor. */
 export function focusAction(topic: FocusTopic): { href: string; label: "study" | "revise" | "tutor" | "cards" } {
-  if (!topic.inGrade) return { href: `/chat?subject=${topic.subjectId}`, label: "tutor" };
+  if (!topic.inGrade) return { href: tutorHref(topic.subjectId, topic.unitId), label: "tutor" };
   const kind = topic.reasons[0].kind;
   if (kind === "check" || kind === "lessons")
     return { href: `/learn/${topic.subjectId}/${topic.unitId}`, label: "study" };

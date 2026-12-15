@@ -63,6 +63,8 @@ type Props = {
   initialMode: ChatMode;
   subjects: SubjectId[];
   initialSubject: SubjectId | null;
+  /** A first question to start from, not sent until the student sends it. */
+  initialText?: string;
 };
 
 const ANY_SUBJECT = "any";
@@ -78,7 +80,7 @@ export function ChatView(props: Props) {
   const [messages, setMessages] = useState(props.initialMessages);
   const [mode, setMode] = useState<ChatMode>(props.initialMode);
   const [subject, setSubject] = useState<SubjectId | null>(props.initialSubject);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(props.initialText ?? "");
   const [pending, setPending] = useState<Pending[]>([]);
   const [streamingId, setStreamingId] = useState<number | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
